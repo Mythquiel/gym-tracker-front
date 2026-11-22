@@ -1,0 +1,204 @@
+import { useParams, useNavigate } from 'react-router-dom';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
+import { ArrowLeft, Calendar, Clock, Trash2 } from 'lucide-react';
+import { useGymStore } from '@/store/useGymStore';
+import { formatDate, formatTime, formatWeight } from '@/lib/utils';
+import { calculateWorkoutVolume } from '@/lib/calculations';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+
+export function WorkoutDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const { getWorkout, deleteWorkout, settings } = useGymStore();
+  const workout = id ? getWorkout(id) : null;
+
+  if (!workout) {
+    return (
+      <div className="text-center py-12">
+        <p className="text-muted-foreground">Trening nie został znaleziony</p>
+        <Button onClick={() => navigate('/workouts')} className="mt-4">
+          Powrót do Treningów
+        </Button>
+      </div>
+    );
+  }
+
+  const totalVolume = calculateWorkoutVolume(workout);
+  const completedSets = workout.exercises.reduce(
+    (total, ex) => total + ex.sets.filter((s) => s.completed).length,
+    0
+  );
+
+  const handleDelete = () => {
+    deleteWorkout(workout.id);
+    navigate('/workouts');
+  };
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-6">
+      <div className="flex items-center gap-4">
+        <Button variant="ghost" size="icon" onClick={() => navigate('/workouts')}>
+          <ArrowLeft className="h-5 w-5" />
+        </Button>
+        <h1 className="text-3xl font-bold flex-1">{workout.name}</h1>
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button variant="destructive" size="icon">
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Czy na pewno chcesz usunąć?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Ta akcja jest nieodwracalna. Trening zostanie trwale usunięty.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Anuluj</AlertDialogCancel>
+              <AlertDialogAction onClick={handleDelete}>Usuń</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+
+      <Card>
+        <CardContent className="pt-6">
+          <div className="flex flex-wrap gap-4">
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <Calendar className="h-4 w-4" />
+              <span>{formatDate(workout.date)}</span>
+            </div>
+            {workout.duration && (
+              <div className="flex items-center gap-2 text-muted-foreground">
+                <Clock className="h-4 w-4" />
+                <span>{formatTime(workout.duration)}</span>
+              </div>
+            )}
+            <div>
+              {workout.completed ? (
+                <Badge variant="secondary">Ukończono</Badge>
+              ) : (
+                <Badge variant="outline">W trakcie</Badge>
+              )}
+            </div>
+          </div>
+
+          <Separator className="my-4" />
+
+          <div className="grid grid-cols-3 gap-4 text-center">
+            <div>
+              <div className="text-2xl font-bold">{workout.exercises.length}</div>
+              <div className="text-sm text-muted-foreground">Ćwiczeń</div>
+            </div>
+            <div>
+              <div className="text-2xl font-bold">{completedSets}</div>
+              <div className="text-sm text-muted-foreground">Serii</div>
+            </div>
+            <div>
+              <div className="text-2xl font-bold">
+                {totalVolume.toFixed(0)}
+              </div>
+              <div className="text-sm text-muted-foreground">
+                Volume ({settings.weightUnit})
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="space-y-4">
+        <h2 className="text-xl font-semibold">Ćwiczenia</h2>
+        {workout.exercises.map((workoutExercise) => (
+          <Card key={workoutExercise.id}>
+            <CardHeader>
+              <div className="flex gap-4 items-start">
+                {workoutExercise.exercise.imageUrl && (
+                  <img
+                    src={workoutExercise.exercise.imageUrl}
+                    alt={workoutExercise.exercise.name}
+                    className="w-20 h-20 rounded-lg object-cover flex-shrink-0"
+                  />
+                )}
+                <div className="flex-1 min-w-0">
+                  <CardTitle className="text-lg">
+                    {workoutExercise.exercise.name}
+                  </CardTitle>
+                  <div className="flex flex-wrap gap-1 mt-2">
+                    {workoutExercise.exercise.muscleGroups.map((muscle) => (
+                      <Badge key={muscle} variant="secondary" className="text-xs">
+                        {muscle}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {workoutExercise.sets.map((set, index) => (
+                  <div
+                    key={set.id}
+                    className="flex items-center justify-between p-4 rounded-lg border-2 bg-card"
+                  >
+                    <span className="text-base font-bold w-12">#{index + 1}</span>
+                    <div className="flex items-center gap-6 flex-1 justify-center">
+                      {set.weight && (
+                        <div className="text-center">
+                          <div className="text-2xl font-bold">
+                            {set.weight}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {settings.weightUnit}
+                          </div>
+                        </div>
+                      )}
+                      {set.reps && (
+                        <div className="text-center">
+                          <div className="text-2xl font-bold">
+                            {set.reps}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            powtórzeń
+                          </div>
+                        </div>
+                      )}
+                      {set.duration && (
+                        <div className="text-center">
+                          <div className="text-2xl font-bold">
+                            {set.duration}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            sekund
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                    {set.completed && (
+                      <Badge variant="default" className="text-sm font-bold">
+                        ✓ Wykonano
+                      </Badge>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
