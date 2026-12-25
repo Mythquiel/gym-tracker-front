@@ -50,7 +50,8 @@ interface GymState {
   deleteSet: (workoutId: string, workoutExerciseId: string, setId: string) => Promise<void>;
 
   // Settings
-  updateSettings: (settings: Partial<UserSettings>) => Promise<void>;
+  /** Applies at once; resolves with false when the server did not accept the change. */
+  updateSettings: (settings: Partial<UserSettings>) => Promise<boolean>;
 
   // Computed
   getPersonalRecords: () => PersonalRecord[];
@@ -376,8 +377,10 @@ export const useGymStore = create<GymState>()(
           hiddenBodyParts: updates.hiddenBodyParts,
           hiddenEquipment: updates.hiddenEquipment,
         });
+        return true;
       } catch (err: any) {
         set({ error: err.message });
+        return false;
       }
     },
 
