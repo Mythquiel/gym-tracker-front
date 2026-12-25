@@ -307,6 +307,13 @@ export const translations = {
     'preferences.bodyParts': 'Partie ciała',
     'preferences.equipment': 'Sprzęt',
     'preferences.hiddenCount': 'ukrytych',
+    'preferences.selectAll': 'Zaznacz wszystko',
+    'preferences.deselectAll': 'Odznacz wszystko',
+    'preferences.save': 'Zapisz preferencje',
+    'preferences.discard': 'Cofnij zmiany',
+    'preferences.unsaved': 'Masz niezapisane zmiany',
+    'preferences.saved': 'Zapisano preferencje',
+    'preferences.saveFailed': 'Nie udało się zapisać preferencji. Spróbuj ponownie.',
 
     // Common
     'common.cancel': 'Anuluj',
@@ -623,6 +630,13 @@ export const translations = {
     'preferences.bodyParts': 'Body parts',
     'preferences.equipment': 'Equipment',
     'preferences.hiddenCount': 'hidden',
+    'preferences.selectAll': 'Select all',
+    'preferences.deselectAll': 'Deselect all',
+    'preferences.save': 'Save preferences',
+    'preferences.discard': 'Discard changes',
+    'preferences.unsaved': 'You have unsaved changes',
+    'preferences.saved': 'Preferences saved',
+    'preferences.saveFailed': 'Could not save preferences. Please try again.',
 
     // Common
     'common.cancel': 'Cancel',

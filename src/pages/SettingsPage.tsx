@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -35,27 +35,60 @@ const BODY_PART_KEYS: { value: string; key: TranslationKey }[] = [
 
 const EQUIP_PREF_OPTIONS = EQUIPMENT_FILTER_GROUPS.filter(g => g.value !== 'all');
 
+function sameSet(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((v) => b.includes(v));
+}
+
+/** "Selected" means shown: select all clears the hidden list, deselect all hides every option. */
+function BulkButtons({ onSelectAll, onDeselectAll }: { onSelectAll: () => void; onDeselectAll: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex gap-1">
+      <Button type="button" variant="ghost" size="sm" className="h-9 px-2 text-xs" onClick={onSelectAll}>
+        {t('preferences.selectAll')}
+      </Button>
+      <Button type="button" variant="ghost" size="sm" className="h-9 px-2 text-xs" onClick={onDeselectAll}>
+        {t('preferences.deselectAll')}
+      </Button>
+    </div>
+  );
+}
+
 function PreferencesCard() {
   const { settings, updateSettings } = useGymStore();
+  const { toast } = useToast();
   const { t } = useTranslation();
-  const hidden = settings.hiddenBodyParts;
-  const hiddenEquip = settings.hiddenEquipment;
 
-  const toggleBodyPart = (value: string) => {
-    const next = hidden.includes(value)
-      ? hidden.filter(v => v !== value)
-      : [...hidden, value];
-    updateSettings({ hiddenBodyParts: next });
-  };
+  // Edits stay in a draft until "Save", so a whole set of filters can be changed and confirmed at once.
+  const [hidden, setHidden] = useState(settings.hiddenBodyParts);
+  const [hiddenEquip, setHiddenEquip] = useState(settings.hiddenEquipment);
+  const [saving, setSaving] = useState(false);
 
-  const toggleEquipment = (value: string) => {
-    const next = hiddenEquip.includes(value)
-      ? hiddenEquip.filter(v => v !== value)
-      : [...hiddenEquip, value];
-    updateSettings({ hiddenEquipment: next });
-  };
+  useEffect(() => { setHidden(settings.hiddenBodyParts); }, [settings.hiddenBodyParts]);
+  useEffect(() => { setHiddenEquip(settings.hiddenEquipment); }, [settings.hiddenEquipment]);
 
+  const bodyPartValues = BODY_PART_KEYS.map((bp) => bp.value);
+  const equipmentValues = EQUIP_PREF_OPTIONS.map((eq) => eq.value);
+
+  const dirty = !sameSet(hidden, settings.hiddenBodyParts) || !sameSet(hiddenEquip, settings.hiddenEquipment);
   const totalHidden = hidden.length + hiddenEquip.length;
+
+  const toggle = (list: string[], value: string) =>
+    list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+
+  const handleSave = async () => {
+    setSaving(true);
+    const ok = await updateSettings({ hiddenBodyParts: hidden, hiddenEquipment: hiddenEquip });
+    setSaving(false);
+    toast(ok
+      ? { title: t('preferences.saved') }
+      : { title: t('toast.error'), description: t('preferences.saveFailed'), variant: 'destructive' });
+  };
+
+  const handleDiscard = () => {
+    setHidden(settings.hiddenBodyParts);
+    setHiddenEquip(settings.hiddenEquipment);
+  };
 
   return (
     <Card>
@@ -73,7 +106,10 @@ function PreferencesCard() {
       </CardHeader>
       <CardContent className="space-y-4">
         <div>
-          <Label className="text-sm font-medium">{t('preferences.bodyParts')}</Label>
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <Label className="text-sm font-medium">{t('preferences.bodyParts')}</Label>
+            <BulkButtons onSelectAll={() => setHidden([])} onDeselectAll={() => setHidden(bodyPartValues)} />
+          </div>
           <div className="flex flex-wrap gap-2 mt-2">
             {BODY_PART_KEYS.map((bp) => {
               const isHidden = hidden.includes(bp.value);
@@ -82,7 +118,7 @@ function PreferencesCard() {
                   key={bp.value}
                   variant={isHidden ? 'outline' : 'default'}
                   className={`min-h-11 sm:min-h-0 cursor-pointer px-3 py-1.5 text-xs touch-manipulation transition-opacity ${isHidden ? 'opacity-40 line-through' : ''}`}
-                  onClick={() => toggleBodyPart(bp.value)}
+                  onClick={() => setHidden(toggle(hidden, bp.value))}
                 >
                   {t(bp.key)}
                 </Badge>
@@ -91,7 +127,10 @@ function PreferencesCard() {
           </div>
         </div>
         <div>
-          <Label className="text-sm font-medium">{t('preferences.equipment')}</Label>
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <Label className="text-sm font-medium">{t('preferences.equipment')}</Label>
+            <BulkButtons onSelectAll={() => setHiddenEquip([])} onDeselectAll={() => setHiddenEquip(equipmentValues)} />
+          </div>
           <div className="flex flex-wrap gap-2 mt-2">
             {EQUIP_PREF_OPTIONS.map((eq) => {
               const isHidden = hiddenEquip.includes(eq.value);
@@ -100,12 +139,26 @@ function PreferencesCard() {
                   key={eq.value}
                   variant={isHidden ? 'outline' : 'default'}
                   className={`min-h-11 sm:min-h-0 cursor-pointer px-3 py-1.5 text-xs touch-manipulation transition-opacity ${isHidden ? 'opacity-40 line-through' : ''}`}
-                  onClick={() => toggleEquipment(eq.value)}
+                  onClick={() => setHiddenEquip(toggle(hiddenEquip, eq.value))}
                 >
                   {eq.label}
                 </Badge>
               );
             })}
+          </div>
+        </div>
+
+        <div className="space-y-2 border-t pt-4">
+          {dirty && <p className="text-sm text-muted-foreground">{t('preferences.unsaved')}</p>}
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button type="button" className="h-11 sm:min-w-44" disabled={!dirty || saving} onClick={handleSave}>
+              {t('preferences.save')}
+            </Button>
+            {dirty && (
+              <Button type="button" variant="outline" className="h-11" disabled={saving} onClick={handleDiscard}>
+                {t('preferences.discard')}
+              </Button>
+            )}
           </div>
         </div>
       </CardContent>
