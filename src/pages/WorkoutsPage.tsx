@@ -5,9 +5,11 @@ import { Badge } from '@/components/ui/badge';
 import { Plus, Calendar, Clock, Dumbbell } from 'lucide-react';
 import { useGymStore } from '@/store/useGymStore';
 import { formatDate, formatTime } from '@/lib/utils';
+import { useTranslation } from '@/i18n/useTranslation';
 
 export function WorkoutsPage() {
   const { workouts } = useGymStore();
+  const { t } = useTranslation();
 
   const sortedWorkouts = [...workouts]
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
@@ -15,11 +17,11 @@ export function WorkoutsPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <h1 className="text-2xl sm:text-3xl font-bold">Treningi</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold">{t('workouts.title')}</h1>
         <Button asChild size="lg" className="w-full sm:w-auto h-12">
           <Link to="/workouts/new">
             <Plus className="h-5 w-5 mr-2" />
-            Nowy Trening
+            {t('workouts.new')}
           </Link>
         </Button>
       </div>
@@ -29,10 +31,10 @@ export function WorkoutsPage() {
           <CardContent className="flex flex-col items-center justify-center py-12">
             <Dumbbell className="h-16 w-16 text-muted-foreground mb-4" />
             <p className="text-muted-foreground mb-4">
-              Nie masz jeszcze żadnych treningów
+              {t('workouts.empty')}
             </p>
             <Button asChild>
-              <Link to="/workouts/new">Dodaj Pierwszy Trening</Link>
+              <Link to="/workouts/new">{t('workouts.addFirst')}</Link>
             </Button>
           </CardContent>
         </Card>
@@ -47,9 +49,9 @@ export function WorkoutsPage() {
                       <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                         <h3 className="font-semibold text-lg sm:text-xl">{workout.name}</h3>
                         {workout.completed ? (
-                          <Badge variant="secondary" className="w-fit">Ukończono</Badge>
+                          <Badge variant="secondary" className="w-fit">{t('workouts.completed')}</Badge>
                         ) : (
-                          <Badge variant="outline" className="w-fit">W trakcie</Badge>
+                          <Badge variant="outline" className="w-fit">{t('workouts.inProgress')}</Badge>
                         )}
                       </div>
 
@@ -66,7 +68,7 @@ export function WorkoutsPage() {
                         )}
                         <span className="flex items-center gap-1.5">
                           <Dumbbell className="h-4 w-4" />
-                          {workout.exercises.length} ćwiczeń
+                          {workout.exercises.length} {t('workouts.exercises')}
                         </span>
                       </div>
 

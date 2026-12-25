@@ -1,52 +1,45 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ArrowLeft, Play } from 'lucide-react';
+import { ArrowLeft, Play, Zap } from 'lucide-react';
 import { useGymStore } from '@/store/useGymStore';
-import { ExerciseSelector } from '@/components/exercise/ExerciseSelector';
-import { ExerciseCard } from '@/components/workout/ExerciseCard';
+import { useTranslation } from '@/i18n/useTranslation';
 
 export function NewWorkoutPage() {
   const navigate = useNavigate();
-  const { addWorkout, addExerciseToWorkout, addSetToWorkoutExercise, updateSet, deleteSet, removeExerciseFromWorkout, getWorkout } = useGymStore();
+  const { addWorkout } = useGymStore();
+  const { t, lang } = useTranslation();
   const [workoutName, setWorkoutName] = useState('');
-  const [workoutId, setWorkoutId] = useState<string | null>(null);
 
-  // Create workout on first exercise add
-  const ensureWorkout = () => {
-    if (!workoutId) {
-      const id = addWorkout({
-        name: workoutName || 'Trening bez nazwy',
-        date: new Date().toISOString(),
-        exercises: [],
-        completed: false,
-      });
-      setWorkoutId(id);
-      return id;
-    }
-    return workoutId;
+  const defaultName = lang === 'en'
+    ? `Workout ${new Date().toLocaleDateString('en-US')}`
+    : `Trening ${new Date().toLocaleDateString('pl-PL')}`;
+
+  const handleStartWorkout = async () => {
+    const id = await addWorkout({
+      name: workoutName || defaultName,
+      date: new Date().toISOString().split('T')[0],
+      completed: false,
+    });
+
+    navigate(`/workouts/active/${id}`);
   };
 
-  const workout = workoutId ? getWorkout(workoutId) : null;
+  const handleQuickStart = async () => {
+    const id = await addWorkout({
+      name: defaultName,
+      date: new Date().toISOString().split('T')[0],
+      completed: false,
+    });
 
-  const handleAddExercise = (exerciseId: string) => {
-    const id = ensureWorkout();
-    addExerciseToWorkout(id, exerciseId);
+    navigate(`/workouts/active/${id}`);
   };
-
-  const handleStartWorkout = () => {
-    if (workoutId) {
-      navigate(`/workouts/active/${workoutId}`);
-    }
-  };
-
-  const canStart = workout && workout.exercises.length > 0;
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 pb-24">
+    <div className="max-w-2xl mx-auto space-y-6 pb-24 px-4 pt-4">
       <div className="flex items-center gap-3">
         <Button
           variant="ghost"
@@ -56,55 +49,80 @@ export function NewWorkoutPage() {
         >
           <ArrowLeft className="h-6 w-6" />
         </Button>
-        <h1 className="text-2xl sm:text-3xl font-bold">Nowy Trening</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold">{t('newWorkout.title')}</h1>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Szczegóły Treningu</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-2">
-            <Label htmlFor="workout-name">Nazwa Treningu</Label>
-            <Input
-              id="workout-name"
-              placeholder="np. Trening Klatki i Tricepsa"
-              value={workoutName}
-              onChange={(e) => setWorkoutName(e.target.value)}
-            />
+      <Card className="border-2 border-primary/20">
+        <CardContent className="pt-6 space-y-6">
+          <div className="text-center space-y-2">
+            <div className="text-4xl mb-2">💪</div>
+            <h2 className="text-xl font-bold">{t('newWorkout.start')}</h2>
+            <p className="text-muted-foreground">
+              {t('newWorkout.addExercisesLater')}
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="workout-name" className="text-base">
+                {t('newWorkout.namePlaceholder')}
+              </Label>
+              <Input
+                id="workout-name"
+                placeholder={t('newWorkout.nameExample')}
+                value={workoutName}
+                onChange={(e) => setWorkoutName(e.target.value)}
+                className="h-12 text-base"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    handleStartWorkout();
+                  }
+                }}
+              />
+            </div>
+
+            <Button
+              size="lg"
+              onClick={handleStartWorkout}
+              className="w-full h-14 text-lg font-bold"
+            >
+              <Play className="h-6 w-6 mr-2" />
+              {t('newWorkout.begin')}
+            </Button>
+
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-background px-2 text-muted-foreground">
+                  {t('newWorkout.or')}
+                </span>
+              </div>
+            </div>
+
+            <Button
+              size="lg"
+              variant="outline"
+              onClick={handleQuickStart}
+              className="w-full h-14 text-lg"
+            >
+              <Zap className="h-5 w-5 mr-2" />
+              {t('newWorkout.quickStart')}
+            </Button>
+          </div>
+
+          <div className="bg-muted/50 rounded-lg p-4 space-y-2">
+            <p className="text-sm font-medium">{t('newWorkout.howItWorks')}</p>
+            <ul className="text-sm text-muted-foreground space-y-1">
+              <li>{t('newWorkout.step1')}</li>
+              <li>{t('newWorkout.step2')}</li>
+              <li>{t('newWorkout.step3')}</li>
+              <li>{t('newWorkout.step4')}</li>
+            </ul>
           </div>
         </CardContent>
       </Card>
-
-      <div className="space-y-4">
-        <h2 className="text-xl font-semibold">Ćwiczenia</h2>
-
-        {workout?.exercises.map((workoutExercise) => (
-          <ExerciseCard
-            key={workoutExercise.id}
-            workoutExercise={workoutExercise}
-            onAddSet={() => addSetToWorkoutExercise(workoutId!, workoutExercise.id)}
-            onUpdateSet={(setId, updates) => updateSet(workoutId!, workoutExercise.id, setId, updates)}
-            onDeleteSet={(setId) => deleteSet(workoutId!, workoutExercise.id, setId)}
-            onRemove={() => removeExerciseFromWorkout(workoutId!, workoutExercise.id)}
-          />
-        ))}
-
-        <ExerciseSelector onSelect={handleAddExercise} />
-      </div>
-
-      {canStart && (
-        <div className="fixed bottom-4 left-0 right-0 flex justify-center px-4 md:sticky md:bottom-4 z-50">
-          <Button
-            size="lg"
-            onClick={handleStartWorkout}
-            className="shadow-2xl h-14 w-full md:w-auto text-lg font-bold"
-          >
-            <Play className="h-6 w-6 mr-2" />
-            Rozpocznij Trening
-          </Button>
-        </div>
-      )}
     </div>
   );
 }

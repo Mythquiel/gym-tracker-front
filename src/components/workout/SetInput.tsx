@@ -1,8 +1,9 @@
+import { useState, useEffect } from 'react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Check, X } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { Set } from '@/types';
-import { cn } from '@/lib/utils';
+import { useTranslation } from '@/i18n/useTranslation';
 
 interface SetInputProps {
   set: Set;
@@ -23,74 +24,94 @@ export function SetInput({
   onUpdate,
   onDelete,
 }: SetInputProps) {
+  const { t } = useTranslation();
+
+  const [localWeight, setLocalWeight] = useState(set.weight?.toString() ?? '');
+  const [localReps, setLocalReps] = useState(set.reps?.toString() ?? '');
+  const [localDuration, setLocalDuration] = useState(set.duration?.toString() ?? '');
+
+  useEffect(() => {
+    setLocalWeight(set.weight?.toString() ?? '');
+  }, [set.weight]);
+
+  useEffect(() => {
+    setLocalReps(set.reps?.toString() ?? '');
+  }, [set.reps]);
+
+  useEffect(() => {
+    setLocalDuration(set.duration?.toString() ?? '');
+  }, [set.duration]);
+
+  const handleWeightBlur = () => {
+    const parsed = parseFloat(localWeight);
+    onUpdate({ weight: isNaN(parsed) ? undefined : parsed });
+  };
+
+  const handleRepsBlur = () => {
+    const parsed = parseInt(localReps);
+    onUpdate({ reps: isNaN(parsed) ? undefined : parsed });
+  };
+
+  const handleDurationBlur = () => {
+    const parsed = parseInt(localDuration);
+    onUpdate({ duration: isNaN(parsed) ? undefined : parsed });
+  };
+
   return (
-    <div className={cn(
-      "flex items-center gap-3 p-3 rounded-lg border-2 transition-all",
-      set.completed
-        ? "bg-primary/10 border-primary shadow-sm"
-        : "bg-card hover:border-primary/30"
-    )}>
-      <span className="text-base font-bold w-10 text-center">{index + 1}</span>
+    <div className="flex items-center gap-3 p-3 rounded-lg border bg-card">
+      <span className="text-base font-bold w-8 text-center text-muted-foreground">{index + 1}</span>
 
       {showWeight && (
         <div className="flex-1 space-y-1">
-          <label className="text-xs text-muted-foreground font-medium">Ciężar (kg)</label>
+          <label className="text-xs text-muted-foreground font-medium">{t('setInput.weight')}</label>
           <Input
             type="number"
             step="0.5"
             placeholder="0"
-            value={set.weight || ''}
-            onChange={(e) => onUpdate({ weight: parseFloat(e.target.value) || undefined })}
-            className="text-center text-lg font-bold h-12 border-2"
+            value={localWeight}
+            onChange={(e) => setLocalWeight(e.target.value)}
+            onBlur={handleWeightBlur}
+            className="text-center text-lg font-bold h-12"
           />
         </div>
       )}
 
       {showReps && (
         <div className="flex-1 space-y-1">
-          <label className="text-xs text-muted-foreground font-medium">Powtórzenia</label>
+          <label className="text-xs text-muted-foreground font-medium">{t('setInput.reps')}</label>
           <Input
             type="number"
             placeholder="0"
-            value={set.reps || ''}
-            onChange={(e) => onUpdate({ reps: parseInt(e.target.value) || undefined })}
-            className="text-center text-lg font-bold h-12 border-2"
+            value={localReps}
+            onChange={(e) => setLocalReps(e.target.value)}
+            onBlur={handleRepsBlur}
+            className="text-center text-lg font-bold h-12"
           />
         </div>
       )}
 
       {showDuration && (
         <div className="flex-1 space-y-1">
-          <label className="text-xs text-muted-foreground font-medium">Sekundy</label>
+          <label className="text-xs text-muted-foreground font-medium">{t('setInput.seconds')}</label>
           <Input
             type="number"
             placeholder="0"
-            value={set.duration || ''}
-            onChange={(e) => onUpdate({ duration: parseInt(e.target.value) || undefined })}
-            className="text-center text-lg font-bold h-12 border-2"
+            value={localDuration}
+            onChange={(e) => setLocalDuration(e.target.value)}
+            onBlur={handleDurationBlur}
+            className="text-center text-lg font-bold h-12"
           />
         </div>
       )}
 
-      <div className="flex gap-2">
-        <Button
-          size="lg"
-          variant={set.completed ? "default" : "outline"}
-          onClick={() => onUpdate({ completed: !set.completed })}
-          className="h-12 w-12"
-        >
-          <Check className="h-5 w-5" />
-        </Button>
-
-        <Button
-          size="lg"
-          variant="ghost"
-          onClick={onDelete}
-          className="h-12 w-12"
-        >
-          <X className="h-5 w-5" />
-        </Button>
-      </div>
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={onDelete}
+        className="h-10 w-10 flex-shrink-0 text-muted-foreground hover:text-destructive"
+      >
+        <Trash2 className="h-4 w-4" />
+      </Button>
     </div>
   );
 }

@@ -6,7 +6,11 @@ import { Toaster } from '@/components/ui/toaster';
 import { useGymStore } from '@/store/useGymStore';
 
 export function Layout() {
-  const { settings } = useGymStore();
+  const { settings, loading, initializeData } = useGymStore();
+
+  useEffect(() => {
+    initializeData();
+  }, []);
 
   useEffect(() => {
     if (settings.darkMode) {
@@ -15,6 +19,14 @@ export function Layout() {
       document.documentElement.classList.remove('dark');
     }
   }, [settings.darkMode]);
+
+  if (loading) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-background">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">

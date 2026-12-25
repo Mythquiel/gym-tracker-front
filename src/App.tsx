@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter as Router, Routes, Route, Navigate, Outlet } from 'react-router-dom'
 import { Layout } from './components/layout/Layout'
 import { Dashboard } from './pages/Dashboard'
 import { WorkoutsPage } from './pages/WorkoutsPage'
@@ -7,24 +7,76 @@ import { NewWorkoutPage } from './pages/NewWorkoutPage'
 import { ActiveWorkoutPage } from './pages/ActiveWorkoutPage'
 import { ProgressPage } from './pages/ProgressPage'
 import { ExerciseLibraryPage } from './pages/ExerciseLibraryPage'
+import { ExerciseDetailPage } from './pages/ExerciseDetailPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { LoginPage } from './pages/LoginPage'
+import { RegisterPage } from './pages/RegisterPage'
+import { AuthProvider, useAuth } from './auth/AuthContext'
+
+function ProtectedRoute() {
+  const { isAuthenticated, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return <Outlet />;
+}
+
+function PublicRoute() {
+  const { isAuthenticated, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+      </div>
+    );
+  }
+
+  if (isAuthenticated) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return <Outlet />;
+}
 
 function App() {
   return (
     <Router>
-      <Routes>
-        <Route path="/" element={<Layout />}>
-          <Route index element={<Navigate to="/dashboard" replace />} />
-          <Route path="dashboard" element={<Dashboard />} />
-          <Route path="workouts" element={<WorkoutsPage />} />
-          <Route path="workouts/:id" element={<WorkoutDetailPage />} />
-          <Route path="workouts/new" element={<NewWorkoutPage />} />
-          <Route path="workouts/active/:id" element={<ActiveWorkoutPage />} />
-          <Route path="progress" element={<ProgressPage />} />
-          <Route path="exercises" element={<ExerciseLibraryPage />} />
-          <Route path="settings" element={<SettingsPage />} />
-        </Route>
-      </Routes>
+      <AuthProvider>
+        <Routes>
+          {/* Public routes */}
+          <Route element={<PublicRoute />}>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+          </Route>
+
+          {/* Protected routes */}
+          <Route element={<ProtectedRoute />}>
+            <Route path="/" element={<Layout />}>
+              <Route index element={<Navigate to="/dashboard" replace />} />
+              <Route path="dashboard" element={<Dashboard />} />
+              <Route path="workouts" element={<WorkoutsPage />} />
+              <Route path="workouts/:id" element={<WorkoutDetailPage />} />
+              <Route path="workouts/new" element={<NewWorkoutPage />} />
+              <Route path="workouts/active/:id" element={<ActiveWorkoutPage />} />
+              <Route path="progress" element={<ProgressPage />} />
+              <Route path="exercises" element={<ExerciseLibraryPage />} />
+              <Route path="exercises/:id" element={<ExerciseDetailPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+            </Route>
+          </Route>
+        </Routes>
+      </AuthProvider>
     </Router>
   )
 }

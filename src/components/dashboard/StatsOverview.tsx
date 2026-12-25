@@ -2,35 +2,37 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dumbbell, TrendingUp, Award, Calendar } from 'lucide-react';
 import { useGymStore } from '@/store/useGymStore';
 import { calculateWorkoutStats } from '@/lib/calculations';
+import { useTranslation } from '@/i18n/useTranslation';
 
 export function StatsOverview() {
   const { workouts } = useGymStore();
   const stats = calculateWorkoutStats(workouts);
+  const { t } = useTranslation();
 
   const statCards = [
     {
-      title: 'Wszystkie Treningi',
+      title: t('dashboard.allWorkouts'),
       value: stats.totalWorkouts,
       icon: Dumbbell,
-      description: 'Ukończone sesje',
+      description: t('dashboard.completedSessions'),
     },
     {
-      title: 'Średnia Tygodniowa',
+      title: t('dashboard.weeklyAverage'),
       value: stats.averageWorkoutsPerWeek.toFixed(1),
       icon: Calendar,
-      description: 'Treningów na tydzień',
+      description: t('dashboard.workoutsPerWeek'),
     },
     {
-      title: 'Obecna Passa',
+      title: t('dashboard.currentStreak'),
       value: stats.currentStreak,
       icon: TrendingUp,
-      description: 'Dni z rzędu',
+      description: t('dashboard.daysInRow'),
     },
     {
-      title: 'Najdłuższa Passa',
+      title: t('dashboard.longestStreak'),
       value: stats.longestStreak,
       icon: Award,
-      description: 'Rekord',
+      description: t('dashboard.record'),
     },
   ];
 

@@ -5,10 +5,12 @@ import { useGymStore } from '@/store/useGymStore';
 import { formatDate } from '@/lib/utils';
 import { Trophy } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from '@/i18n/useTranslation';
 
 export function PersonalRecordsWidget() {
   const { getPersonalRecords, settings } = useGymStore();
   const records = getPersonalRecords().slice(0, 5);
+  const { t } = useTranslation();
 
   if (records.length === 0) {
     return null;
@@ -19,10 +21,10 @@ export function PersonalRecordsWidget() {
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle className="flex items-center gap-2">
           <Trophy className="h-5 w-5 text-yellow-500" />
-          Rekordy Osobiste
+          {t('dashboard.personalRecords')}
         </CardTitle>
         <Button variant="ghost" size="sm" asChild>
-          <Link to="/progress">Zobacz wszystkie</Link>
+          <Link to="/progress">{t('dashboard.viewAll')}</Link>
         </Button>
       </CardHeader>
       <CardContent>

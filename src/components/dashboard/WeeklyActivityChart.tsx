@@ -2,15 +2,17 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useGymStore } from '@/store/useGymStore';
 import { getWeeklyWorkoutCount } from '@/lib/calculations';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { useTranslation } from '@/i18n/useTranslation';
 
 export function WeeklyActivityChart() {
   const { workouts } = useGymStore();
   const weeklyData = getWeeklyWorkoutCount(workouts, 12);
+  const { t } = useTranslation();
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Aktywność Tygodniowa</CardTitle>
+        <CardTitle>{t('dashboard.weeklyActivity')}</CardTitle>
       </CardHeader>
       <CardContent>
         <ResponsiveContainer width="100%" height={300}>

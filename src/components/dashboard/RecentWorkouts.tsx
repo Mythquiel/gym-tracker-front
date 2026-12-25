@@ -5,9 +5,11 @@ import { useGymStore } from '@/store/useGymStore';
 import { formatDate } from '@/lib/utils';
 import { Calendar, Clock, Dumbbell } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from '@/i18n/useTranslation';
 
 export function RecentWorkouts() {
   const { workouts } = useGymStore();
+  const { t } = useTranslation();
 
   const recentWorkouts = workouts
     .filter((w) => w.completed)
@@ -18,16 +20,16 @@ export function RecentWorkouts() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Ostatnie Treningi</CardTitle>
+          <CardTitle>{t('dashboard.recentWorkouts')}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex flex-col items-center justify-center py-8 text-center">
             <Dumbbell className="h-12 w-12 text-muted-foreground mb-4" />
             <p className="text-muted-foreground mb-4">
-              Nie masz jeszcze żadnych treningów
+              {t('dashboard.noWorkouts')}
             </p>
             <Button asChild>
-              <Link to="/workouts/new">Dodaj Pierwszy Trening</Link>
+              <Link to="/workouts/new">{t('dashboard.addFirst')}</Link>
             </Button>
           </div>
         </CardContent>
@@ -38,9 +40,9 @@ export function RecentWorkouts() {
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle>Ostatnie Treningi</CardTitle>
+        <CardTitle>{t('dashboard.recentWorkouts')}</CardTitle>
         <Button variant="ghost" size="sm" asChild>
-          <Link to="/workouts">Zobacz wszystkie</Link>
+          <Link to="/workouts">{t('dashboard.viewAll')}</Link>
         </Button>
       </CardHeader>
       <CardContent>

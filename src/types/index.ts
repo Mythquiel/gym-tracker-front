@@ -9,6 +9,17 @@ export interface Exercise {
   description?: string;
   imageUrl?: string;
   isCustom?: boolean;
+  // RepDB fields
+  nameEn?: string;
+  instructions?: string[];
+  tips?: string[];
+  secondaryMuscles?: string[];
+  difficulty?: string;
+  bodyPart?: string;
+  imageUrlPeak?: string;
+  descriptionPl?: string;
+  instructionsPl?: string[];
+  tipsPl?: string[];
 }
 
 export interface Set {
@@ -56,6 +67,9 @@ export interface UserSettings {
   darkMode: boolean;
   defaultRestTime: number; // seconds
   firstDayOfWeek: 0 | 1; // 0 = Sunday, 1 = Monday
+  language: 'pl' | 'en';
+  hiddenBodyParts: string[];
+  hiddenEquipment: string[];
 }
 
 export interface ExerciseProgress {

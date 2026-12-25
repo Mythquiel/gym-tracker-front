@@ -25,10 +25,12 @@ import {
   Legend,
 } from 'recharts';
 import { format } from 'date-fns';
+import { useTranslation } from '@/i18n/useTranslation';
 
 export function ProgressPage() {
   const { workouts, exercises, getPersonalRecords, settings } = useGymStore();
   const [selectedExerciseId, setSelectedExerciseId] = useState<string>('');
+  const { t } = useTranslation();
 
   const personalRecords = getPersonalRecords();
 
@@ -52,19 +54,19 @@ export function ProgressPage() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
-      <h1 className="text-2xl sm:text-3xl font-bold">Postępy</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold">{t('progress.title')}</h1>
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="flex items-center gap-2">
             <Trophy className="h-5 w-5 text-yellow-500" />
-            Rekordy Osobiste
+            {t('progress.personalRecords')}
           </CardTitle>
         </CardHeader>
         <CardContent>
           {personalRecords.length === 0 ? (
             <p className="text-muted-foreground text-center py-8">
-              Wykonaj pierwsze treningi, aby zobaczyć swoje rekordy
+              {t('progress.doFirstWorkouts')}
             </p>
           ) : (
             <div className="grid gap-3 grid-cols-1 sm:grid-cols-2">
@@ -93,12 +95,12 @@ export function ProgressPage() {
         <>
           <Card>
             <CardHeader>
-              <CardTitle>Postęp dla Ćwiczenia</CardTitle>
+              <CardTitle>{t('progress.exerciseProgress')}</CardTitle>
             </CardHeader>
             <CardContent>
               <Select value={selectedExerciseId} onValueChange={setSelectedExerciseId}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Wybierz ćwiczenie" />
+                  <SelectValue placeholder={t('progress.selectExercise')} />
                 </SelectTrigger>
                 <SelectContent>
                   {performedExercises.map((exercise) => (
@@ -115,7 +117,7 @@ export function ProgressPage() {
             <>
               <Card>
                 <CardHeader>
-                  <CardTitle>Ciężar i 1RM</CardTitle>
+                  <CardTitle>{t('progress.weightAnd1RM')}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <ResponsiveContainer width="100%" height={300}>
@@ -142,7 +144,7 @@ export function ProgressPage() {
                         type="monotone"
                         dataKey="weight"
                         stroke="hsl(var(--primary))"
-                        name={`Ciężar (${settings.weightUnit})`}
+                        name={`${t('progress.weight')} (${settings.weightUnit})`}
                         strokeWidth={2}
                       />
                       <Line
@@ -200,7 +202,7 @@ export function ProgressPage() {
             <Card>
               <CardContent className="py-12 text-center">
                 <p className="text-muted-foreground">
-                  Brak danych dla wybranego ćwiczenia
+                  {t('progress.noData')}
                 </p>
               </CardContent>
             </Card>
@@ -212,7 +214,7 @@ export function ProgressPage() {
         <Card>
           <CardContent className="py-12 text-center">
             <p className="text-muted-foreground">
-              Wykonaj pierwsze treningi, aby zobaczyć postępy
+              {t('progress.doFirstWorkoutsProgress')}
             </p>
           </CardContent>
         </Card>

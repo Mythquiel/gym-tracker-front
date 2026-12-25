@@ -7,14 +7,17 @@ import { Check, Clock, Pause, Play } from 'lucide-react';
 import { useGymStore } from '@/store/useGymStore';
 import { useTimer } from '@/hooks/useTimer';
 import { ExerciseCard } from '@/components/workout/ExerciseCard';
+import { ExerciseSelector } from '@/components/exercise/ExerciseSelector';
 import { formatTime } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import { useTranslation } from '@/i18n/useTranslation';
 
 export function ActiveWorkoutPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { getWorkout, updateWorkout, addSetToWorkoutExercise, updateSet, deleteSet, removeExerciseFromWorkout } = useGymStore();
+  const { t } = useTranslation();
+  const { getWorkout, updateWorkout, addSetToWorkoutExercise, updateSet, deleteSet, removeExerciseFromWorkout, addExerciseToWorkout } = useGymStore();
   const workout = id ? getWorkout(id) : null;
   const { seconds, isRunning, start, pause } = useTimer();
 
@@ -27,38 +30,34 @@ export function ActiveWorkoutPage() {
   if (!workout) {
     return (
       <div className="text-center py-12">
-        <p className="text-muted-foreground">Trening nie został znaleziony</p>
+        <p className="text-muted-foreground">{t('activeWorkout.notFound')}</p>
         <Button onClick={() => navigate('/workouts')} className="mt-4">
-          Powrót do Treningów
+          {t('activeWorkout.backToWorkouts')}
         </Button>
       </div>
     );
   }
 
-  const completedSets = workout.exercises.reduce(
-    (total, ex) => total + ex.sets.filter((s) => s.completed).length,
-    0
-  );
   const totalSets = workout.exercises.reduce((total, ex) => total + ex.sets.length, 0);
 
-  const handleFinishWorkout = () => {
-    if (completedSets === 0) {
+  const handleFinishWorkout = async () => {
+    if (totalSets === 0) {
       toast({
-        title: 'Nie można zakończyć treningu',
-        description: 'Wykonaj przynajmniej jedną serię',
+        title: t('activeWorkout.cannotFinish'),
+        description: t('activeWorkout.doAtLeastOneSet'),
         variant: 'destructive',
       });
       return;
     }
 
-    updateWorkout(workout.id, {
+    await updateWorkout(workout.id, {
       completed: true,
       duration: seconds,
     });
 
     toast({
-      title: 'Gratulacje! 🎉',
-      description: 'Trening został zakończony',
+      title: t('activeWorkout.congrats'),
+      description: t('activeWorkout.workoutFinished'),
     });
 
     navigate(`/workouts/${workout.id}`);
@@ -73,7 +72,7 @@ export function ActiveWorkoutPage() {
               <div className="flex-1 min-w-0">
                 <h1 className="text-xl sm:text-2xl font-bold truncate">{workout.name}</h1>
                 <p className="text-sm text-muted-foreground mt-1">
-                  {workout.exercises.length} ćwiczeń
+                  {workout.exercises.length} {t('workouts.exercises')}
                 </p>
               </div>
               <Badge variant="secondary" className="text-base sm:text-lg px-3 py-2 sm:px-4">
@@ -83,16 +82,9 @@ export function ActiveWorkoutPage() {
             </div>
 
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-4 sm:gap-6">
-                <div className="text-center">
-                  <div className="text-2xl sm:text-3xl font-bold">{completedSets}</div>
-                  <div className="text-xs text-muted-foreground">Wykonane</div>
-                </div>
-                <div className="text-muted-foreground text-xl">/</div>
-                <div className="text-center">
-                  <div className="text-2xl sm:text-3xl font-bold">{totalSets}</div>
-                  <div className="text-xs text-muted-foreground">Wszystkie</div>
-                </div>
+              <div className="text-center">
+                <div className="text-2xl sm:text-3xl font-bold">{totalSets}</div>
+                <div className="text-xs text-muted-foreground">{t('activeWorkout.sets')}</div>
               </div>
 
               <div className="flex gap-2">
@@ -110,7 +102,7 @@ export function ActiveWorkoutPage() {
                 </Button>
                 <Button onClick={handleFinishWorkout} size="lg" className="hidden sm:flex">
                   <Check className="h-5 w-5 mr-2" />
-                  Zakończ
+                  {t('activeWorkout.finish')}
                 </Button>
               </div>
             </div>
@@ -118,23 +110,46 @@ export function ActiveWorkoutPage() {
             {/* Mobile finish button */}
             <Button onClick={handleFinishWorkout} size="lg" className="sm:hidden h-12 w-full">
               <Check className="h-5 w-5 mr-2" />
-              Zakończ Trening
+              {t('activeWorkout.finishWorkout')}
             </Button>
           </div>
         </CardContent>
       </Card>
 
-      <div className="space-y-4">
-        {workout.exercises.map((workoutExercise) => (
-          <ExerciseCard
-            key={workoutExercise.id}
-            workoutExercise={workoutExercise}
-            onAddSet={() => addSetToWorkoutExercise(workout.id, workoutExercise.id)}
-            onUpdateSet={(setId, updates) => updateSet(workout.id, workoutExercise.id, setId, updates)}
-            onDeleteSet={(setId) => deleteSet(workout.id, workoutExercise.id, setId)}
-            onRemove={() => removeExerciseFromWorkout(workout.id, workoutExercise.id)}
-          />
-        ))}
+      <div className="space-y-4 pb-32">
+        {workout.exercises.length === 0 ? (
+          <Card className="border-2 border-dashed">
+            <CardContent className="pt-6 pb-6 text-center">
+              <div className="text-4xl mb-3">🏋️</div>
+              <h3 className="text-lg font-semibold mb-2">{t('activeWorkout.readyToTrain')}</h3>
+              <p className="text-muted-foreground mb-4">
+                {t('activeWorkout.addFirstExercise')}
+              </p>
+              <Badge variant="secondary" className="text-sm">
+                {t('activeWorkout.clickPlus')}
+              </Badge>
+            </CardContent>
+          </Card>
+        ) : (
+          workout.exercises.map((workoutExercise) => (
+            <ExerciseCard
+              key={workoutExercise.id}
+              workoutExercise={workoutExercise}
+              onAddSet={() => addSetToWorkoutExercise(workout.id, workoutExercise.id)}
+              onUpdateSet={(setId, updates) => updateSet(workout.id, workoutExercise.id, setId, updates)}
+              onDeleteSet={(setId) => deleteSet(workout.id, workoutExercise.id, setId)}
+              onRemove={() => removeExerciseFromWorkout(workout.id, workoutExercise.id)}
+            />
+          ))
+        )}
+      </div>
+
+      {/* Floating Add Exercise Button */}
+      <div className="fixed bottom-20 right-4 z-50">
+        <ExerciseSelector
+          onSelect={(exerciseId) => addExerciseToWorkout(workout.id, exerciseId)}
+          variant="fab"
+        />
       </div>
     </div>
   );

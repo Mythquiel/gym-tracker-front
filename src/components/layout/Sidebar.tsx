@@ -11,21 +11,28 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useState } from 'react';
+import { useTranslation } from '@/i18n/useTranslation';
+import { TranslationKey } from '@/i18n/translations';
 
-const navigation = [
-  { name: 'Dashboard', href: '/dashboard', icon: Home },
-  { name: 'Treningi', href: '/workouts', icon: Dumbbell },
-  { name: 'Postępy', href: '/progress', icon: TrendingUp },
-  { name: 'Ćwiczenia', href: '/exercises', icon: Library },
-  { name: 'Ustawienia', href: '/settings', icon: Settings },
+const navigation: { nameKey: TranslationKey; href: string; icon: typeof Home }[] = [
+  { nameKey: 'nav.dashboard', href: '/dashboard', icon: Home },
+  { nameKey: 'nav.workouts', href: '/workouts', icon: Dumbbell },
+  { nameKey: 'nav.progress', href: '/progress', icon: TrendingUp },
+  { nameKey: 'nav.exercises', href: '/exercises', icon: Library },
+  { nameKey: 'nav.settings', href: '/settings', icon: Settings },
 ];
 
 function SidebarContent() {
+  const { t } = useTranslation();
+
   return (
     <div className="flex flex-col h-full">
-      <div className="flex items-center gap-2 px-6 py-5 border-b">
-        <Dumbbell className="h-6 w-6 text-primary" />
-        <h1 className="text-xl font-bold">GymProgress</h1>
+      <div className="flex flex-col px-6 py-5 border-b">
+        <div className="flex items-center gap-2">
+          <Dumbbell className="h-6 w-6 text-primary" />
+          <h1 className="text-xl font-bold font-heading tracking-tight">Gymmetry</h1>
+        </div>
+        <p className="text-[10px] text-muted-foreground tracking-widest mt-1 ml-8">LOG · TRACK · PROGRESS</p>
       </div>
 
       <nav className="flex-1 px-3 py-4 space-y-2">
@@ -33,7 +40,7 @@ function SidebarContent() {
           const Icon = item.icon;
           return (
             <NavLink
-              key={item.name}
+              key={item.nameKey}
               to={item.href}
               className={({ isActive }) =>
                 cn(
@@ -45,7 +52,7 @@ function SidebarContent() {
               }
             >
               <Icon className="h-6 w-6" />
-              {item.name}
+              {t(item.nameKey)}
             </NavLink>
           );
         })}
@@ -53,7 +60,7 @@ function SidebarContent() {
 
       <div className="p-4 border-t">
         <p className="text-xs text-muted-foreground text-center">
-          GymProgress v0.1.0
+          Gymmetry v1.0
         </p>
       </div>
     </div>

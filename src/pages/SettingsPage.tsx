@@ -9,89 +9,261 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Download, Upload, Trash2, Moon, Sun } from 'lucide-react';
+import { Moon, Sun, LogOut, Upload, Lock, EyeOff } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { useGymStore } from '@/store/useGymStore';
+import { useAuth } from '@/auth/AuthContext';
 import { useToast } from '@/hooks/use-toast';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
+import { authApi } from '@/api/authService';
+import { useTranslation } from '@/i18n/useTranslation';
+import { TranslationKey } from '@/i18n/translations';
+import { EQUIPMENT_FILTER_GROUPS } from '@/lib/translations';
 
-export function SettingsPage() {
-  const { settings, updateSettings, exportData, importData, resetData } = useGymStore();
-  const { toast } = useToast();
-  const [importFile, setImportFile] = useState<File | null>(null);
+const BODY_PART_KEYS: { value: string; key: TranslationKey }[] = [
+  { value: 'chest', key: 'bodyPart.chest' },
+  { value: 'back', key: 'bodyPart.back' },
+  { value: 'shoulders', key: 'bodyPart.shoulders' },
+  { value: 'upper_arms', key: 'bodyPart.arms' },
+  { value: 'forearms', key: 'bodyPart.forearms' },
+  { value: 'upper_legs', key: 'bodyPart.legs' },
+  { value: 'glutes', key: 'bodyPart.glutes' },
+  { value: 'lower_legs', key: 'bodyPart.calves' },
+  { value: 'core', key: 'bodyPart.abs' },
+  { value: 'full_body', key: 'bodyPart.fullBody' },
+  { value: 'cardio', key: 'bodyPart.cardio' },
+];
 
-  const handleExportData = () => {
-    const data = exportData();
-    const blob = new Blob([data], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `gym-progress-backup-${new Date().toISOString().split('T')[0]}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+const EQUIP_PREF_OPTIONS = EQUIPMENT_FILTER_GROUPS.filter(g => g.value !== 'all');
 
-    toast({
-      title: 'Eksport zakończony',
-      description: 'Dane zostały wyeksportowane pomyślnie',
-    });
+function PreferencesCard() {
+  const { settings, updateSettings } = useGymStore();
+  const { t } = useTranslation();
+  const hidden = settings.hiddenBodyParts;
+  const hiddenEquip = settings.hiddenEquipment;
+
+  const toggleBodyPart = (value: string) => {
+    const next = hidden.includes(value)
+      ? hidden.filter(v => v !== value)
+      : [...hidden, value];
+    updateSettings({ hiddenBodyParts: next });
   };
 
-  const handleImportData = async () => {
-    if (!importFile) return;
+  const toggleEquipment = (value: string) => {
+    const next = hiddenEquip.includes(value)
+      ? hiddenEquip.filter(v => v !== value)
+      : [...hiddenEquip, value];
+    updateSettings({ hiddenEquipment: next });
+  };
 
+  const totalHidden = hidden.length + hiddenEquip.length;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <EyeOff className="h-5 w-5" />
+          {t('preferences.title')}
+        </CardTitle>
+        <CardDescription>
+          {t('preferences.desc')}
+          {totalHidden > 0 && (
+            <span className="ml-2 text-primary font-medium">({totalHidden} {t('preferences.hiddenCount')})</span>
+          )}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div>
+          <Label className="text-sm font-medium">{t('preferences.bodyParts')}</Label>
+          <div className="flex flex-wrap gap-2 mt-2">
+            {BODY_PART_KEYS.map((bp) => {
+              const isHidden = hidden.includes(bp.value);
+              return (
+                <Badge
+                  key={bp.value}
+                  variant={isHidden ? 'outline' : 'default'}
+                  className={`cursor-pointer px-3 py-1.5 text-xs touch-manipulation transition-opacity ${isHidden ? 'opacity-40 line-through' : ''}`}
+                  onClick={() => toggleBodyPart(bp.value)}
+                >
+                  {t(bp.key)}
+                </Badge>
+              );
+            })}
+          </div>
+        </div>
+        <div>
+          <Label className="text-sm font-medium">{t('preferences.equipment')}</Label>
+          <div className="flex flex-wrap gap-2 mt-2">
+            {EQUIP_PREF_OPTIONS.map((eq) => {
+              const isHidden = hiddenEquip.includes(eq.value);
+              return (
+                <Badge
+                  key={eq.value}
+                  variant={isHidden ? 'outline' : 'default'}
+                  className={`cursor-pointer px-3 py-1.5 text-xs touch-manipulation transition-opacity ${isHidden ? 'opacity-40 line-through' : ''}`}
+                  onClick={() => toggleEquipment(eq.value)}
+                >
+                  {eq.label}
+                </Badge>
+              );
+            })}
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+export function SettingsPage() {
+  const { settings, updateSettings, migrateFromLocalStorage } = useGymStore();
+  const { user, logout } = useAuth();
+  const { toast } = useToast();
+  const { t } = useTranslation();
+  const [migrating, setMigrating] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
+
+  const hasLocalData = !!localStorage.getItem('gym-progress-storage');
+
+  const handleMigrate = async () => {
+    setMigrating(true);
     try {
-      const text = await importFile.text();
-      importData(text);
-
+      const result = await migrateFromLocalStorage();
+      if (result) {
+        toast({
+          title: t('toast.migrationDone'),
+          description: t('toast.migrationResult', { workouts: result.workouts, sets: result.sets }),
+        });
+      } else {
+        toast({
+          title: t('toast.noData'),
+          description: t('toast.noDataToMigrate'),
+        });
+      }
+    } catch {
       toast({
-        title: 'Import zakończony',
-        description: 'Dane zostały zaimportowane pomyślnie',
-      });
-
-      setImportFile(null);
-    } catch (error) {
-      toast({
-        title: 'Błąd importu',
-        description: 'Nie udało się zaimportować danych. Sprawdź format pliku.',
+        title: t('toast.migrationError'),
+        description: t('toast.migrationErrorDesc'),
         variant: 'destructive',
       });
+    } finally {
+      setMigrating(false);
     }
   };
 
-  const handleResetData = () => {
-    resetData();
-    toast({
-      title: 'Dane zresetowane',
-      description: 'Wszystkie dane zostały usunięte',
-    });
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword !== confirmPassword) {
+      toast({ title: t('toast.error'), description: t('toast.passwordsMismatch'), variant: 'destructive' });
+      return;
+    }
+    if (newPassword.length < 6) {
+      toast({ title: t('toast.error'), description: t('toast.passwordTooShort'), variant: 'destructive' });
+      return;
+    }
+    setChangingPassword(true);
+    try {
+      await authApi.changePassword({ currentPassword, newPassword });
+      toast({ title: t('toast.success'), description: t('toast.passwordChanged') });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (err: any) {
+      toast({
+        title: t('toast.error'),
+        description: err.response?.data?.error || t('toast.passwordChangeError'),
+        variant: 'destructive',
+      });
+    } finally {
+      setChangingPassword(false);
+    }
   };
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
-      <h1 className="text-3xl font-bold">Ustawienia</h1>
+      <h1 className="text-3xl font-bold">{t('settings.title')}</h1>
 
       <Card>
         <CardHeader>
-          <CardTitle>Wygląd</CardTitle>
-          <CardDescription>Dostosuj wygląd aplikacji</CardDescription>
+          <CardTitle>{t('settings.account')}</CardTitle>
+          <CardDescription>{t('settings.accountDesc')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <Label>Motyw</Label>
+              <p className="font-medium">{user?.displayName || user?.username}</p>
+              <p className="text-sm text-muted-foreground">{user?.email}</p>
+            </div>
+            <Button variant="outline" onClick={logout}>
+              <LogOut className="h-4 w-4 mr-2" />
+              {t('settings.logout')}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('settings.changePassword')}</CardTitle>
+          <CardDescription>{t('settings.changePasswordDesc')}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleChangePassword} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="currentPassword">{t('settings.currentPassword')}</Label>
+              <input
+                id="currentPassword"
+                type="password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                required
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="newPassword">{t('settings.newPassword')}</Label>
+              <input
+                id="newPassword"
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                required
+                minLength={6}
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="confirmPassword">{t('settings.confirmPassword')}</Label>
+              <input
+                id="confirmPassword"
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                required
+                minLength={6}
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              />
+            </div>
+            <Button type="submit" disabled={changingPassword} className="w-full">
+              <Lock className="h-4 w-4 mr-2" />
+              {changingPassword ? t('settings.changingPassword') : t('settings.changePasswordButton')}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('settings.appearance')}</CardTitle>
+          <CardDescription>{t('settings.appearanceDesc')}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <Label>{t('settings.theme')}</Label>
               <p className="text-sm text-muted-foreground">
-                Przełącz między trybem jasnym a ciemnym
+                {t('settings.themeDesc')}
               </p>
             </div>
             <Button
@@ -106,17 +278,39 @@ export function SettingsPage() {
               )}
             </Button>
           </div>
+          <div className="flex items-center justify-between">
+            <div>
+              <Label>{t('settings.language')}</Label>
+              <p className="text-sm text-muted-foreground">
+                {t('settings.languageDesc')}
+              </p>
+            </div>
+            <Select
+              value={settings.language}
+              onValueChange={(value: 'pl' | 'en') =>
+                updateSettings({ language: value })
+              }
+            >
+              <SelectTrigger className="w-32">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="pl">{t('settings.polish')}</SelectItem>
+                <SelectItem value="en">{t('settings.english')}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>Jednostki</CardTitle>
-          <CardDescription>Ustaw preferowane jednostki miary</CardDescription>
+          <CardTitle>{t('settings.units')}</CardTitle>
+          <CardDescription>{t('settings.unitsDesc')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between">
-            <Label htmlFor="weight-unit">Jednostka wagi</Label>
+            <Label htmlFor="weight-unit">{t('settings.weightUnit')}</Label>
             <Select
               value={settings.weightUnit}
               onValueChange={(value: 'kg' | 'lbs') =>
@@ -127,14 +321,14 @@ export function SettingsPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="kg">Kilogramy (kg)</SelectItem>
-                <SelectItem value="lbs">Funty (lbs)</SelectItem>
+                <SelectItem value="kg">{t('settings.kg')}</SelectItem>
+                <SelectItem value="lbs">{t('settings.lbs')}</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
           <div className="flex items-center justify-between">
-            <Label htmlFor="rest-time">Domyślny czas odpoczynku</Label>
+            <Label htmlFor="rest-time">{t('settings.defaultRestTime')}</Label>
             <Select
               value={settings.defaultRestTime.toString()}
               onValueChange={(value) =>
@@ -156,93 +350,40 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Zarządzanie Danymi</CardTitle>
-          <CardDescription>Eksportuj, importuj lub resetuj swoje dane</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label>Eksportuj dane</Label>
-            <p className="text-sm text-muted-foreground">
-              Pobierz kopię zapasową wszystkich swoich danych
-            </p>
-            <Button onClick={handleExportData} variant="outline" className="w-full">
-              <Download className="h-4 w-4 mr-2" />
-              Eksportuj do JSON
+      <PreferencesCard />
+
+      {hasLocalData && (
+        <Card className="border-primary/50">
+          <CardHeader>
+            <CardTitle>{t('settings.migration')}</CardTitle>
+            <CardDescription>
+              {t('settings.migrationDesc')}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button onClick={handleMigrate} disabled={migrating} className="w-full">
+              <Upload className="h-4 w-4 mr-2" />
+              {migrating ? t('settings.migrating') : t('settings.migrateButton')}
             </Button>
-          </div>
-
-          <div className="space-y-2">
-            <Label>Importuj dane</Label>
-            <p className="text-sm text-muted-foreground">
-              Przywróć dane z pliku kopii zapasowej
-            </p>
-            <div className="flex gap-2">
-              <input
-                type="file"
-                accept=".json"
-                onChange={(e) => setImportFile(e.target.files?.[0] || null)}
-                className="flex-1 text-sm"
-              />
-              <Button
-                onClick={handleImportData}
-                disabled={!importFile}
-                variant="outline"
-              >
-                <Upload className="h-4 w-4 mr-2" />
-                Importuj
-              </Button>
-            </div>
-          </div>
-
-          <div className="space-y-2 pt-4 border-t">
-            <Label className="text-destructive">Strefa niebezpieczna</Label>
-            <p className="text-sm text-muted-foreground">
-              Usuń wszystkie dane. Ta akcja jest nieodwracalna.
-            </p>
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="destructive" className="w-full">
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  Resetuj Wszystkie Dane
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Czy na pewno?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    Ta akcja jest nieodwracalna. Wszystkie treningi, ćwiczenia i ustawienia zostaną trwale usunięte.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Anuluj</AlertDialogCancel>
-                  <AlertDialogAction onClick={handleResetData}>
-                    Usuń Wszystko
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
-          <CardTitle>O Aplikacji</CardTitle>
+          <CardTitle>Gymmetry</CardTitle>
+          <CardDescription>Log · Track · Progress</CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">
           <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">Wersja</span>
-            <span className="font-medium">0.1.0</span>
+            <span className="text-muted-foreground">{t('settings.version')}</span>
+            <span className="font-medium">1.0</span>
           </div>
           <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">Technologia</span>
-            <span className="font-medium">React + Vite + TypeScript</span>
-          </div>
-          <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">Przechowywanie</span>
-            <span className="font-medium">localStorage</span>
+            <span className="text-muted-foreground">{t('settings.contact')}</span>
+            <a href="mailto:ma.switala@gmail.com" className="font-medium text-primary hover:underline">
+              ma.switala@gmail.com
+            </a>
           </div>
         </CardContent>
       </Card>

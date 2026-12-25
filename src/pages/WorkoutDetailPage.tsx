@@ -18,19 +18,21 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { useTranslation } from '@/i18n/useTranslation';
 
 export function WorkoutDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { getWorkout, deleteWorkout, settings } = useGymStore();
   const workout = id ? getWorkout(id) : null;
+  const { t } = useTranslation();
 
   if (!workout) {
     return (
       <div className="text-center py-12">
-        <p className="text-muted-foreground">Trening nie został znaleziony</p>
+        <p className="text-muted-foreground">{t('workoutDetail.notFound')}</p>
         <Button onClick={() => navigate('/workouts')} className="mt-4">
-          Powrót do Treningów
+          {t('workoutDetail.backToWorkouts')}
         </Button>
       </div>
     );
@@ -42,8 +44,8 @@ export function WorkoutDetailPage() {
     0
   );
 
-  const handleDelete = () => {
-    deleteWorkout(workout.id);
+  const handleDelete = async () => {
+    await deleteWorkout(workout.id);
     navigate('/workouts');
   };
 
@@ -62,14 +64,14 @@ export function WorkoutDetailPage() {
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Czy na pewno chcesz usunąć?</AlertDialogTitle>
+              <AlertDialogTitle>{t('workoutDetail.confirmDelete')}</AlertDialogTitle>
               <AlertDialogDescription>
-                Ta akcja jest nieodwracalna. Trening zostanie trwale usunięty.
+                {t('workoutDetail.deleteWarning')}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>Anuluj</AlertDialogCancel>
-              <AlertDialogAction onClick={handleDelete}>Usuń</AlertDialogAction>
+              <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+              <AlertDialogAction onClick={handleDelete}>{t('common.delete')}</AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
@@ -90,9 +92,9 @@ export function WorkoutDetailPage() {
             )}
             <div>
               {workout.completed ? (
-                <Badge variant="secondary">Ukończono</Badge>
+                <Badge variant="secondary">{t('workouts.completed')}</Badge>
               ) : (
-                <Badge variant="outline">W trakcie</Badge>
+                <Badge variant="outline">{t('workouts.inProgress')}</Badge>
               )}
             </div>
           </div>
@@ -102,18 +104,18 @@ export function WorkoutDetailPage() {
           <div className="grid grid-cols-3 gap-4 text-center">
             <div>
               <div className="text-2xl font-bold">{workout.exercises.length}</div>
-              <div className="text-sm text-muted-foreground">Ćwiczeń</div>
+              <div className="text-sm text-muted-foreground">{t('workoutDetail.exercises')}</div>
             </div>
             <div>
               <div className="text-2xl font-bold">{completedSets}</div>
-              <div className="text-sm text-muted-foreground">Serii</div>
+              <div className="text-sm text-muted-foreground">{t('workoutDetail.sets')}</div>
             </div>
             <div>
               <div className="text-2xl font-bold">
                 {totalVolume.toFixed(0)}
               </div>
               <div className="text-sm text-muted-foreground">
-                Volume ({settings.weightUnit})
+                {t('workoutDetail.volume')} ({settings.weightUnit})
               </div>
             </div>
           </div>
@@ -121,7 +123,7 @@ export function WorkoutDetailPage() {
       </Card>
 
       <div className="space-y-4">
-        <h2 className="text-xl font-semibold">Ćwiczenia</h2>
+        <h2 className="text-xl font-semibold">{t('workoutDetail.exercisesSection')}</h2>
         {workout.exercises.map((workoutExercise) => (
           <Card key={workoutExercise.id}>
             <CardHeader>
@@ -172,7 +174,7 @@ export function WorkoutDetailPage() {
                             {set.reps}
                           </div>
                           <div className="text-xs text-muted-foreground">
-                            powtórzeń
+                            {t('workoutDetail.reps')}
                           </div>
                         </div>
                       )}
@@ -182,14 +184,14 @@ export function WorkoutDetailPage() {
                             {set.duration}
                           </div>
                           <div className="text-xs text-muted-foreground">
-                            sekund
+                            {t('workoutDetail.seconds')}
                           </div>
                         </div>
                       )}
                     </div>
                     {set.completed && (
                       <Badge variant="default" className="text-sm font-bold">
-                        ✓ Wykonano
+                        {t('workoutDetail.completed')}
                       </Badge>
                     )}
                   </div>

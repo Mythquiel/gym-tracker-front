@@ -1,6 +1,8 @@
 import { Exercise } from '@/types';
 import { v4 as uuidv4 } from 'uuid';
 
+// Exercise data provided by RepDB (repdb.co)
+// https://github.com/RepDB/exercise-dataset
 export const defaultExercises: Exercise[] = [
   // Klatka piersiowa
   {
@@ -9,24 +11,23 @@ export const defaultExercises: Exercise[] = [
     category: 'strength',
     muscleGroups: ['Klatka piersiowa', 'Triceps', 'Barki'],
     equipment: ['Sztanga'],
-    description: 'Podstawowe ćwiczenie na klatkę piersiową',
-    imageUrl: 'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/bench-press-start.webp',
   },
   {
     id: uuidv4(),
-    name: 'Wyciskanie hantli na ławce płaskiej',
+    name: 'Wyciskanie hantli na ławce',
     category: 'strength',
     muscleGroups: ['Klatka piersiowa', 'Triceps', 'Barki'],
     equipment: ['Hantle'],
-    imageUrl: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/db-bench-press-start.webp',
   },
   {
     id: uuidv4(),
     name: 'Wyciskanie na ławce skośnej',
     category: 'strength',
-    muscleGroups: ['Klatka piersiowa', 'Barki', 'Triceps'],
-    equipment: ['Sztanga', 'Hantle'],
-    imageUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=400&h=300&fit=crop',
+    muscleGroups: ['Klatka piersiowa', 'Triceps', 'Barki'],
+    equipment: ['Sztanga'],
+    imageUrl: 'https://exercise-dataset.com/images/flat/incline-bench-press-start.webp',
   },
   {
     id: uuidv4(),
@@ -34,7 +35,7 @@ export const defaultExercises: Exercise[] = [
     category: 'strength',
     muscleGroups: ['Klatka piersiowa'],
     equipment: ['Hantle'],
-    imageUrl: 'https://images.unsplash.com/photo-1584863231364-2edc166de576?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/db-fly-start.webp',
   },
   {
     id: uuidv4(),
@@ -42,7 +43,15 @@ export const defaultExercises: Exercise[] = [
     category: 'strength',
     muscleGroups: ['Klatka piersiowa', 'Triceps', 'Barki'],
     equipment: ['Ciężar własny ciała'],
-    imageUrl: 'https://images.unsplash.com/photo-1598971639058-fab3c3109a00?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/push-up-start.webp',
+  },
+  {
+    id: uuidv4(),
+    name: 'Pompki na poręczach',
+    category: 'strength',
+    muscleGroups: ['Triceps', 'Klatka piersiowa', 'Barki'],
+    equipment: ['Ciężar własny ciała'],
+    imageUrl: 'https://exercise-dataset.com/images/flat/dips-start.webp',
   },
 
   // Plecy
@@ -52,24 +61,23 @@ export const defaultExercises: Exercise[] = [
     category: 'strength',
     muscleGroups: ['Plecy', 'Biceps'],
     equipment: ['Ciężar własny ciała'],
-    description: 'Jedno z najlepszych ćwiczeń na plecy',
-    imageUrl: 'https://images.unsplash.com/photo-1521804906057-1df8fdb718b7?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/pull-up-start.webp',
   },
   {
     id: uuidv4(),
     name: 'Wiosłowanie sztangą',
     category: 'strength',
-    muscleGroups: ['Plecy', 'Biceps'],
+    muscleGroups: ['Plecy', 'Biceps', 'Barki'],
     equipment: ['Sztanga'],
-    imageUrl: 'https://images.unsplash.com/photo-1605296867424-35fc25c9212a?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/barbell-row-start.webp',
   },
   {
     id: uuidv4(),
     name: 'Wiosłowanie hantlami',
     category: 'strength',
-    muscleGroups: ['Plecy', 'Biceps'],
+    muscleGroups: ['Plecy', 'Biceps', 'Barki'],
     equipment: ['Hantle'],
-    imageUrl: 'https://images.unsplash.com/photo-1517344800994-a903db119b41?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/bent-over-db-row-start.webp',
   },
   {
     id: uuidv4(),
@@ -77,8 +85,7 @@ export const defaultExercises: Exercise[] = [
     category: 'strength',
     muscleGroups: ['Plecy', 'Nogi', 'Dolne plecy'],
     equipment: ['Sztanga'],
-    description: 'Kompleksowe ćwiczenie angażujące całe ciało',
-    imageUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/deadlift-start.webp',
   },
   {
     id: uuidv4(),
@@ -86,7 +93,15 @@ export const defaultExercises: Exercise[] = [
     category: 'strength',
     muscleGroups: ['Plecy', 'Biceps'],
     equipment: ['Wyciąg'],
-    imageUrl: 'https://images.unsplash.com/photo-1574680178050-55c6a6a96e0a?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/lat-pulldown-start.webp',
+  },
+  {
+    id: uuidv4(),
+    name: 'Przyciąganie wyciągu dolnego',
+    category: 'strength',
+    muscleGroups: ['Plecy', 'Biceps'],
+    equipment: ['Wyciąg'],
+    imageUrl: 'https://exercise-dataset.com/images/flat/seated-cable-row-start.webp',
   },
 
   // Nogi
@@ -96,8 +111,7 @@ export const defaultExercises: Exercise[] = [
     category: 'strength',
     muscleGroups: ['Nogi', 'Pośladki'],
     equipment: ['Sztanga'],
-    description: 'Król wszystkich ćwiczeń',
-    imageUrl: 'https://images.unsplash.com/photo-1566241440091-ec10de8db2e1?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/squat-start.webp',
   },
   {
     id: uuidv4(),
@@ -105,49 +119,57 @@ export const defaultExercises: Exercise[] = [
     category: 'strength',
     muscleGroups: ['Nogi', 'Pośladki'],
     equipment: ['Hantle'],
-    imageUrl: 'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/db-lunge-start.webp',
   },
   {
     id: uuidv4(),
     name: 'Leg press',
     category: 'strength',
-    muscleGroups: ['Nogi'],
+    muscleGroups: ['Nogi', 'Pośladki'],
     equipment: ['Maszyna'],
-    imageUrl: 'https://images.unsplash.com/photo-1434682881908-b43d0467b798?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/leg-press-start.webp',
   },
   {
     id: uuidv4(),
-    name: 'Wypychanie nóg (leg extension)',
+    name: 'Wypychanie nóg',
     category: 'strength',
     muscleGroups: ['Nogi'],
     equipment: ['Maszyna'],
-    imageUrl: 'https://images.unsplash.com/photo-1517963879433-6ad2b056d712?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/leg-extension-start.webp',
   },
   {
     id: uuidv4(),
-    name: 'Uginanie nóg (leg curl)',
+    name: 'Uginanie nóg',
     category: 'strength',
     muscleGroups: ['Nogi'],
     equipment: ['Maszyna'],
-    imageUrl: 'https://images.unsplash.com/photo-1540497077202-7c8a3999166f?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/leg-curl-start.webp',
   },
   {
     id: uuidv4(),
     name: 'Wspięcia na palce',
     category: 'strength',
     muscleGroups: ['Łydki'],
-    equipment: ['Sztanga', 'Hantle', 'Maszyna'],
-    imageUrl: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=400&h=300&fit=crop',
+    equipment: ['Sztanga'],
+    imageUrl: 'https://exercise-dataset.com/images/flat/barbell-calf-raise-start.webp',
+  },
+  {
+    id: uuidv4(),
+    name: 'Bulgarian split squat',
+    category: 'strength',
+    muscleGroups: ['Nogi', 'Pośladki'],
+    equipment: ['Hantle'],
+    imageUrl: 'https://exercise-dataset.com/images/flat/bulgarian-split-squat-start.webp',
   },
 
   // Barki
   {
     id: uuidv4(),
-    name: 'Wyciskanie sztangi nad głowę (OHP)',
+    name: 'Wyciskanie sztangi nad głowę',
     category: 'strength',
     muscleGroups: ['Barki', 'Triceps'],
     equipment: ['Sztanga'],
-    imageUrl: 'https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/ohp-start.webp',
   },
   {
     id: uuidv4(),
@@ -155,7 +177,7 @@ export const defaultExercises: Exercise[] = [
     category: 'strength',
     muscleGroups: ['Barki', 'Triceps'],
     equipment: ['Hantle'],
-    imageUrl: 'https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/dumbbell-shoulder-press-start.webp',
   },
   {
     id: uuidv4(),
@@ -163,7 +185,7 @@ export const defaultExercises: Exercise[] = [
     category: 'strength',
     muscleGroups: ['Barki'],
     equipment: ['Hantle'],
-    imageUrl: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/lateral-raise-start.webp',
   },
   {
     id: uuidv4(),
@@ -171,7 +193,7 @@ export const defaultExercises: Exercise[] = [
     category: 'strength',
     muscleGroups: ['Barki'],
     equipment: ['Hantle'],
-    imageUrl: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/dumbbell-front-raise-start.webp',
   },
   {
     id: uuidv4(),
@@ -179,7 +201,15 @@ export const defaultExercises: Exercise[] = [
     category: 'strength',
     muscleGroups: ['Barki'],
     equipment: ['Hantle'],
-    imageUrl: 'https://images.unsplash.com/photo-1593079831268-3381b0db4a77?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/dumbbell-reverse-fly-start.webp',
+  },
+  {
+    id: uuidv4(),
+    name: 'Arnold Press',
+    category: 'strength',
+    muscleGroups: ['Barki', 'Triceps'],
+    equipment: ['Hantle'],
+    imageUrl: 'https://exercise-dataset.com/images/flat/arnold-press-start.webp',
   },
 
   // Biceps
@@ -189,7 +219,7 @@ export const defaultExercises: Exercise[] = [
     category: 'strength',
     muscleGroups: ['Biceps'],
     equipment: ['Sztanga'],
-    imageUrl: 'https://images.unsplash.com/photo-1532029837206-abbe2b7620e3?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/barbell-curl-start.webp',
   },
   {
     id: uuidv4(),
@@ -197,7 +227,7 @@ export const defaultExercises: Exercise[] = [
     category: 'strength',
     muscleGroups: ['Biceps'],
     equipment: ['Hantle'],
-    imageUrl: 'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/bicep-curl-start.webp',
   },
   {
     id: uuidv4(),
@@ -205,7 +235,15 @@ export const defaultExercises: Exercise[] = [
     category: 'strength',
     muscleGroups: ['Biceps', 'Przedramiona'],
     equipment: ['Hantle'],
-    imageUrl: 'https://images.unsplash.com/photo-1517344800994-a903db119b41?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/hammer-curl-start.webp',
+  },
+  {
+    id: uuidv4(),
+    name: 'Uginanie na modlitewniku',
+    category: 'strength',
+    muscleGroups: ['Biceps'],
+    equipment: ['Sztanga'],
+    imageUrl: 'https://exercise-dataset.com/images/flat/barbell-preacher-curl-start.webp',
   },
 
   // Triceps
@@ -214,16 +252,8 @@ export const defaultExercises: Exercise[] = [
     name: 'Wyciskanie francuskie',
     category: 'strength',
     muscleGroups: ['Triceps'],
-    equipment: ['Sztanga', 'Hantle'],
-    imageUrl: 'https://images.unsplash.com/photo-1517963879433-6ad2b056d712?w=400&h=300&fit=crop',
-  },
-  {
-    id: uuidv4(),
-    name: 'Pompki na poręczach',
-    category: 'strength',
-    muscleGroups: ['Triceps', 'Klatka piersiowa'],
-    equipment: ['Ciężar własny ciała'],
-    imageUrl: 'https://images.unsplash.com/photo-1584863231364-2edc166de576?w=400&h=300&fit=crop',
+    equipment: ['Sztanga'],
+    imageUrl: 'https://exercise-dataset.com/images/flat/lying-tricep-extension-start.webp',
   },
   {
     id: uuidv4(),
@@ -231,7 +261,23 @@ export const defaultExercises: Exercise[] = [
     category: 'strength',
     muscleGroups: ['Triceps'],
     equipment: ['Wyciąg'],
-    imageUrl: 'https://images.unsplash.com/photo-1574680178050-55c6a6a96e0a?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/cable-tricep-extension-start.webp',
+  },
+  {
+    id: uuidv4(),
+    name: 'Pompki tyłem na ławce',
+    category: 'strength',
+    muscleGroups: ['Triceps', 'Barki'],
+    equipment: ['Ciężar własny ciała'],
+    imageUrl: 'https://exercise-dataset.com/images/flat/bench-dips-start.webp',
+  },
+  {
+    id: uuidv4(),
+    name: 'Wyciskanie hantli nad głowę (triceps)',
+    category: 'strength',
+    muscleGroups: ['Triceps'],
+    equipment: ['Hantle'],
+    imageUrl: 'https://exercise-dataset.com/images/flat/single-arm-dumbbell-overhead-tricep-extension-start.webp',
   },
 
   // Brzuch
@@ -241,7 +287,7 @@ export const defaultExercises: Exercise[] = [
     category: 'strength',
     muscleGroups: ['Brzuch'],
     equipment: ['Ciężar własny ciała'],
-    imageUrl: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/sit-ups-start.webp',
   },
   {
     id: uuidv4(),
@@ -249,8 +295,7 @@ export const defaultExercises: Exercise[] = [
     category: 'strength',
     muscleGroups: ['Brzuch'],
     equipment: ['Ciężar własny ciała'],
-    description: 'Wytrzymałościowe ćwiczenie core',
-    imageUrl: 'https://images.unsplash.com/photo-1598971639058-fab3c3109a00?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/plank-main.webp',
   },
   {
     id: uuidv4(),
@@ -258,15 +303,31 @@ export const defaultExercises: Exercise[] = [
     category: 'strength',
     muscleGroups: ['Brzuch'],
     equipment: ['Ciężar własny ciała'],
-    imageUrl: 'https://images.unsplash.com/photo-1521804906057-1df8fdb718b7?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/hanging-leg-raise-start.webp',
   },
   {
     id: uuidv4(),
     name: 'Russian twist',
     category: 'strength',
     muscleGroups: ['Brzuch'],
-    equipment: ['Ciężar własny ciała', 'Piłka lekarska'],
-    imageUrl: 'https://images.unsplash.com/photo-1593079831268-3381b0db4a77?w=400&h=300&fit=crop',
+    equipment: ['Ciężar własny ciała'],
+    imageUrl: 'https://exercise-dataset.com/images/flat/russian-twist-start.webp',
+  },
+  {
+    id: uuidv4(),
+    name: 'Mountain climbers',
+    category: 'strength',
+    muscleGroups: ['Brzuch', 'Nogi'],
+    equipment: ['Ciężar własny ciała'],
+    imageUrl: 'https://exercise-dataset.com/images/flat/mountain-climbers-start.webp',
+  },
+  {
+    id: uuidv4(),
+    name: 'Ab wheel rollout',
+    category: 'strength',
+    muscleGroups: ['Brzuch', 'Plecy'],
+    equipment: ['Ab wheel'],
+    imageUrl: 'https://exercise-dataset.com/images/flat/ab-wheel-rollout-start.webp',
   },
 
   // Cardio
@@ -276,23 +337,31 @@ export const defaultExercises: Exercise[] = [
     category: 'cardio',
     muscleGroups: ['Nogi'],
     equipment: ['Bieżnia'],
-    imageUrl: 'https://images.unsplash.com/photo-1476480862126-209bfaa8edc8?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/running-main.webp',
   },
   {
     id: uuidv4(),
     name: 'Rower stacjonarny',
     category: 'cardio',
     muscleGroups: ['Nogi'],
-    equipment: ['Rower stacjonarny'],
-    imageUrl: 'https://images.unsplash.com/photo-1517649763962-0c623066013b?w=400&h=300&fit=crop',
+    equipment: ['Rower'],
+    imageUrl: 'https://exercise-dataset.com/images/flat/air-bike-main.webp',
   },
   {
     id: uuidv4(),
-    name: 'Orbitrek',
+    name: 'Burpees',
     category: 'cardio',
-    muscleGroups: ['Nogi', 'Ramiona'],
-    equipment: ['Orbitrek'],
-    imageUrl: 'https://images.unsplash.com/photo-1540497077202-7c8a3999166f?w=400&h=300&fit=crop',
+    muscleGroups: ['Nogi', 'Klatka piersiowa', 'Brzuch'],
+    equipment: ['Ciężar własny ciała'],
+    imageUrl: 'https://exercise-dataset.com/images/flat/burpees-main.webp',
+  },
+  {
+    id: uuidv4(),
+    name: 'Bicie linami',
+    category: 'cardio',
+    muscleGroups: ['Nogi', 'Plecy', 'Barki', 'Brzuch'],
+    equipment: ['Liny treningowe'],
+    imageUrl: 'https://exercise-dataset.com/images/flat/battle-ropes-main.webp',
   },
   {
     id: uuidv4(),
@@ -300,17 +369,24 @@ export const defaultExercises: Exercise[] = [
     category: 'cardio',
     muscleGroups: ['Nogi', 'Łydki'],
     equipment: ['Skakanka'],
-    imageUrl: 'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=400&h=300&fit=crop',
+    imageUrl: 'https://exercise-dataset.com/images/flat/jump-rope-main.webp',
+  },
+  {
+    id: uuidv4(),
+    name: 'Box jumps',
+    category: 'cardio',
+    muscleGroups: ['Nogi', 'Pośladki'],
+    equipment: ['Skrzynka'],
+    imageUrl: 'https://exercise-dataset.com/images/flat/box-jump-start.webp',
   },
 
-  // Flexibility
+  // Stretching
   {
     id: uuidv4(),
     name: 'Rozciąganie',
     category: 'flexibility',
     muscleGroups: [],
     equipment: [],
-    description: 'Ogólne rozciąganie mięśni',
     imageUrl: 'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=400&h=300&fit=crop',
   },
 ];
