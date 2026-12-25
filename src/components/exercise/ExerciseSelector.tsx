@@ -11,6 +11,8 @@ import { translateMuscle, translateEquipment, EQUIPMENT_FILTER_GROUPS } from '@/
 import { useTranslation } from '@/i18n/useTranslation';
 import { TranslationKey } from '@/i18n/translations';
 import { ExerciseDetailDialog } from './ExerciseDetailDialog';
+import { CardioBadge } from './CardioBadge';
+import { isHiddenByPreferences } from '@/lib/exerciseFilters';
 
 interface ExerciseSelectorProps {
   onSelect: (exerciseId: string) => void;
@@ -57,19 +59,7 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
   const visibleEquipment = EQUIPMENT_FILTER_GROUPS.filter(eq => eq.value === 'all' || !hiddenEquipment.includes(eq.value));
 
   const filteredExercises = exercises.filter((exercise) => {
-    // Hide exercises based on user preferences
-    if (hiddenBodyParts.length > 0 && exercise.bodyPart && hiddenBodyParts.includes(exercise.bodyPart)) return false;
-    if (hiddenBodyParts.includes('cardio') && exercise.category === 'cardio') return false;
-    if (hiddenEquipment.length > 0) {
-      const eq = exercise.equipment || [];
-      const isHidden = hiddenEquipment.some(hv => {
-        const group = EQUIPMENT_FILTER_GROUPS.find(g => g.value === hv);
-        if (!group) return false;
-        if (hv === 'none') return eq.length === 0 || eq.every(e => e === 'none');
-        return eq.length > 0 && eq.every(e => group.keys.includes(e));
-      });
-      if (isHidden) return false;
-    }
+    if (isHiddenByPreferences(exercise, hiddenBodyParts, hiddenEquipment)) return false;
 
     const searchLower = search.toLowerCase();
     const matchesName = exercise.name.toLowerCase().includes(searchLower);
@@ -201,6 +191,7 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
                           <div className="flex-1 min-w-0">
                             <div className="font-medium text-sm">{lang === 'en' && exercise.nameEn ? exercise.nameEn : exercise.name}</div>
                             <div className="flex flex-wrap gap-1 mt-1">
+                              <CardioBadge exercise={exercise} className="text-[10px] px-1.5 py-0" />
                               {exercise.muscleGroups.slice(0, 3).map((muscle) => (
                                 <Badge key={muscle} variant="secondary" className="text-[10px] px-1.5 py-0">
                                   {translateMuscle(muscle)}
