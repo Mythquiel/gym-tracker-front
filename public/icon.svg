@@ -1,25 +1,8 @@
 <svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <!-- Background -->
-  <rect width="512" height="512" rx="128" fill="#3B82F6"/>
-
-  <!-- Dumbbell Icon -->
-  <g transform="translate(106, 206)">
-    <!-- Left weight -->
-    <rect x="0" y="0" width="80" height="100" rx="8" fill="white"/>
-
-    <!-- Bar -->
-    <rect x="80" y="35" width="140" height="30" rx="8" fill="white"/>
-
-    <!-- Right weight -->
-    <rect x="220" y="0" width="80" height="100" rx="8" fill="white"/>
-
-    <!-- Center grip lines -->
-    <line x1="135" y1="40" x2="135" y2="60" stroke="#3B82F6" stroke-width="4" stroke-linecap="round"/>
-    <line x1="150" y1="40" x2="150" y2="60" stroke="#3B82F6" stroke-width="4" stroke-linecap="round"/>
-    <line x1="165" y1="40" x2="165" y2="60" stroke="#3B82F6" stroke-width="4" stroke-linecap="round"/>
-  </g>
-
-  <!-- Progress arrow -->
-  <path d="M 380 340 L 420 300 L 380 260" stroke="white" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-  <path d="M 420 300 L 320 300" stroke="white" stroke-width="12" stroke-linecap="round"/>
+  <rect width="512" height="512" fill="#111318"/>
+  <rect x="150" y="238" width="212" height="36" rx="10" fill="#3FD0A0"/>
+  <rect x="104" y="172" width="44" height="168" rx="12" fill="#3FD0A0"/>
+  <rect x="364" y="172" width="44" height="168" rx="12" fill="#3FD0A0"/>
+  <rect x="62" y="206" width="34" height="100" rx="10" fill="#3FD0A0"/>
+  <rect x="416" y="206" width="34" height="100" rx="10" fill="#3FD0A0"/>
 </svg>

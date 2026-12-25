@@ -9,32 +9,44 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['vite.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'],
+      includeAssets: ['icon.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'],
       manifest: {
-        name: 'GymProgress - Śledź Swoje Treningi',
-        short_name: 'GymProgress',
-        description: 'Aplikacja do śledzenia postępów treningowych na siłowni',
-        theme_color: '#3b82f6',
-        background_color: '#0f172a',
+        name: 'Gymmetry — Log · Track · Progress',
+        short_name: 'Gymmetry',
+        description: 'Osobisty dziennik treningów siłowych. Serie, powtórzenia, obciążenia i progres.',
+        lang: 'pl',
+        theme_color: '#111318',
+        background_color: '#111318',
         display: 'standalone',
+        orientation: 'portrait-primary',
         start_url: '/',
+        scope: '/',
+        categories: ['health', 'fitness', 'lifestyle'],
         icons: [
+          { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+        ],
+        shortcuts: [
           {
-            src: 'icon-192.png',
-            sizes: '192x192',
-            type: 'image/png',
-            purpose: 'any maskable'
+            name: 'Nowy Trening',
+            short_name: 'Nowy',
+            description: 'Rozpocznij nowy trening',
+            url: '/workouts/new',
+            icons: [{ src: '/icon-192.png', sizes: '192x192' }]
           },
           {
-            src: 'icon-512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'any maskable'
+            name: 'Moje Treningi',
+            short_name: 'Treningi',
+            description: 'Zobacz historię treningów',
+            url: '/workouts',
+            icons: [{ src: '/icon-192.png', sizes: '192x192' }]
           }
         ]
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+        globIgnores: ['**/splash-*.png'],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/images\.unsplash\.com\/.*/i,
@@ -53,7 +65,7 @@ export default defineConfig({
         ]
       },
       devOptions: {
-        enabled: true
+        enabled: false
       }
     })
   ],

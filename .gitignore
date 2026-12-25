@@ -42,3 +42,8 @@ dev-dist
 
 # Misc
 .claude
+# Generated from public/icon.svg by scripts/generate-icons.mjs
+public/icon-192.png
+public/icon-512.png
+public/apple-touch-icon.png
+public/splash-*.png
