@@ -55,7 +55,7 @@ export function WorkoutDetailPage() {
         <Button variant="ghost" size="icon" onClick={() => navigate('/workouts')}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <h1 className="text-3xl font-bold flex-1">{workout.name}</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold min-w-0 flex-1">{workout.name}</h1>
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button variant="destructive" size="icon">
@@ -101,17 +101,17 @@ export function WorkoutDetailPage() {
 
           <Separator className="my-4" />
 
-          <div className="grid grid-cols-3 gap-4 text-center">
+          <div className="grid grid-cols-3 gap-2 sm:gap-4 text-center">
             <div>
-              <div className="text-2xl font-bold">{workout.exercises.length}</div>
+              <div className="text-xl sm:text-2xl font-bold">{workout.exercises.length}</div>
               <div className="text-sm text-muted-foreground">{t('workoutDetail.exercises')}</div>
             </div>
             <div>
-              <div className="text-2xl font-bold">{completedSets}</div>
+              <div className="text-xl sm:text-2xl font-bold">{completedSets}</div>
               <div className="text-sm text-muted-foreground">{t('workoutDetail.sets')}</div>
             </div>
             <div>
-              <div className="text-2xl font-bold">
+              <div className="text-xl sm:text-2xl font-bold">
                 {totalVolume.toFixed(0)}
               </div>
               <div className="text-sm text-muted-foreground">
@@ -154,13 +154,13 @@ export function WorkoutDetailPage() {
                 {workoutExercise.sets.map((set, index) => (
                   <div
                     key={set.id}
-                    className="flex items-center justify-between p-4 rounded-lg border-2 bg-card"
+                    className="flex items-center justify-between gap-2 p-2 sm:p-4 rounded-lg border-2 bg-card"
                   >
-                    <span className="text-base font-bold w-12">#{index + 1}</span>
-                    <div className="flex items-center gap-6 flex-1 justify-center">
+                    <span className="text-sm sm:text-base font-bold w-6 sm:w-12 shrink-0">#{index + 1}</span>
+                    <div className="flex flex-wrap items-center gap-3 sm:gap-6 min-w-0 flex-1 justify-center">
                       {set.weight && (
                         <div className="text-center">
-                          <div className="text-2xl font-bold">
+                          <div className="text-xl sm:text-2xl font-bold">
                             {set.weight}
                           </div>
                           <div className="text-xs text-muted-foreground">
@@ -170,7 +170,7 @@ export function WorkoutDetailPage() {
                       )}
                       {set.reps && (
                         <div className="text-center">
-                          <div className="text-2xl font-bold">
+                          <div className="text-xl sm:text-2xl font-bold">
                             {set.reps}
                           </div>
                           <div className="text-xs text-muted-foreground">
@@ -180,7 +180,7 @@ export function WorkoutDetailPage() {
                       )}
                       {set.duration && (
                         <div className="text-center">
-                          <div className="text-2xl font-bold">
+                          <div className="text-xl sm:text-2xl font-bold">
                             {set.duration}
                           </div>
                           <div className="text-xs text-muted-foreground">

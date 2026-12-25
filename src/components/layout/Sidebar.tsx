@@ -1,26 +1,12 @@
-import { NavLink } from 'react-router-dom';
-import {
-  Home,
-  Dumbbell,
-  TrendingUp,
-  Library,
-  Settings,
-  ShieldCheck,
-  Menu
-} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
+import { Home, Dumbbell, TrendingUp, Library, Settings, ShieldCheck, Menu } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
-import { useState } from 'react';
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { useTranslation } from '@/i18n/useTranslation';
 import { TranslationKey } from '@/i18n/translations';
 import { useAuth } from '@/auth/AuthContext';
-
-const adminNavigation: { nameKey: TranslationKey; href: string; icon: typeof Home } = {
-  nameKey: 'nav.admin',
-  href: '/admin',
-  icon: ShieldCheck,
-};
 
 const navigation: { nameKey: TranslationKey; href: string; icon: typeof Home }[] = [
   { nameKey: 'nav.dashboard', href: '/dashboard', icon: Home },
@@ -29,79 +15,89 @@ const navigation: { nameKey: TranslationKey; href: string; icon: typeof Home }[]
   { nameKey: 'nav.exercises', href: '/exercises', icon: Library },
   { nameKey: 'nav.settings', href: '/settings', icon: Settings },
 ];
+const adminNavigation = { nameKey: 'nav.admin' as const, href: '/admin', icon: ShieldCheck };
 
-function SidebarContent() {
+function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const items = user?.isAdmin ? [...navigation, adminNavigation] : navigation;
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex flex-col px-6 py-5 border-b">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="shrink-0 border-b px-6 py-5 pr-16 lg:pr-6">
         <div className="flex items-center gap-2">
-          <Dumbbell className="h-6 w-6 text-primary" />
-          <h1 className="text-xl font-bold font-heading tracking-tight">Gymmetry</h1>
+          <Dumbbell className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
+          <span className="font-heading text-xl font-bold tracking-tight">Gymmetry</span>
         </div>
-        <p className="text-[10px] text-muted-foreground tracking-widest mt-1 ml-8">LOG · TRACK · PROGRESS</p>
+        <p className="mt-1 whitespace-nowrap text-[10px] tracking-widest text-muted-foreground">LOG · TRACK · PROGRESS</p>
       </div>
-
-      <nav className="flex-1 px-3 py-4 space-y-2">
-        {items.map((item) => {
-          const Icon = item.icon;
-          return (
-            <NavLink
-              key={item.nameKey}
-              to={item.href}
-              className={({ isActive }) =>
-                cn(
-                  'flex items-center gap-4 px-4 py-4 rounded-xl text-base font-medium transition-colors',
-                  isActive
-                    ? 'bg-primary text-primary-foreground shadow-md'
-                    : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-                )
-              }
-            >
-              <Icon className="h-6 w-6" />
-              {t(item.nameKey)}
-            </NavLink>
-          );
-        })}
+      <nav aria-label={t('nav.main')} className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-4">
+        {items.map(({ nameKey, href, icon: Icon }) => (
+          <NavLink key={href} to={href} onClick={onNavigate}
+            className={({ isActive }) => cn(
+              'flex min-h-12 items-center gap-3 rounded-xl px-4 py-3 text-base font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              isActive ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+            )}>
+            <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+            {t(nameKey)}
+          </NavLink>
+        ))}
       </nav>
-
-      <div className="p-4 border-t">
-        <p className="text-xs text-muted-foreground text-center">
-          Gymmetry v1.0
-        </p>
-      </div>
+      <div className="shrink-0 border-t p-4 text-center text-xs text-muted-foreground">Gymmetry v1.0</div>
     </div>
   );
 }
 
 export function Sidebar() {
+  return (
+    <aside className="app-sidebar hidden w-64 shrink-0 flex-col border-r bg-card lg:flex">
+      <SidebarContent />
+    </aside>
+  );
+}
+
+export function MobileMenu() {
   const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+  const { t } = useTranslation();
+
+  useEffect(() => { setOpen(false); }, [pathname]);
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const closeOnDesktop = () => { if (desktop.matches) setOpen(false); };
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, []);
 
   return (
-    <>
-      {/* Mobile Sidebar */}
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetTrigger asChild className="md:hidden">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="fixed top-3 left-3 z-40 h-12 w-12"
-          >
-            <Menu className="h-7 w-7" />
-          </Button>
-        </SheetTrigger>
-        <SheetContent side="left" className="p-0 w-72">
-          <SidebarContent />
-        </SheetContent>
-      </Sheet>
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0 lg:hidden" aria-label={t('nav.openMenu')}>
+          <Menu className="h-6 w-6" aria-hidden="true" />
+        </Button>
+      </SheetTrigger>
+      <SheetContent side="left" className="app-menu w-80 max-w-[calc(100%-2rem)] p-0" aria-describedby={undefined}>
+        <SheetTitle className="sr-only">{t('nav.main')}</SheetTitle>
+        <SidebarContent onNavigate={() => setOpen(false)} />
+      </SheetContent>
+    </Sheet>
+  );
+}
 
-      {/* Desktop Sidebar */}
-      <aside className="hidden md:flex md:flex-col w-64 border-r bg-card">
-        <SidebarContent />
-      </aside>
-    </>
+export function MobileNavigation() {
+  const { t } = useTranslation();
+  return (
+    <nav aria-label={t('nav.main')} className="app-bottom-nav grid shrink-0 grid-cols-5 border-t bg-card lg:hidden">
+      {navigation.map(({ nameKey, href, icon: Icon }) => (
+        <NavLink key={href} to={href}
+          className={({ isActive }) => cn(
+            'flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[10px] font-medium transition-colors sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+            isActive ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-accent'
+          )}>
+          <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+          <span>{t(nameKey === 'nav.dashboard' ? 'nav.home' : nameKey)}</span>
+        </NavLink>
+      ))}
+    </nav>
   );
 }

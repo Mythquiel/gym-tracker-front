@@ -3,7 +3,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Plus, Search, Info } from 'lucide-react';
 import { useGymStore } from '@/store/useGymStore';
@@ -101,7 +100,7 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
   };
 
   const defaultTrigger = variant === 'fab' ? (
-    <Button size="lg" className="h-16 w-16 rounded-full shadow-2xl">
+    <Button size="icon" aria-label={t('exerciseSelector.addExercise')} className="h-14 w-14 sm:h-16 sm:w-16 rounded-full shadow-xl [&_svg]:size-6">
       <Plus className="h-8 w-8" />
     </Button>
   ) : (
@@ -117,7 +116,7 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
         <DialogTrigger asChild>
           {trigger || defaultTrigger}
         </DialogTrigger>
-        <DialogContent className="max-w-2xl max-h-[80vh]">
+        <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>{t('exerciseSelector.title')}</DialogTitle>
           </DialogHeader>
@@ -133,7 +132,7 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
               />
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 [&>div]:min-w-0 [&>div:last-child]:col-span-2 sm:[&>div:last-child]:col-span-1">
               <div>
                 <p className="text-sm font-medium mb-2 text-muted-foreground">{t('exerciseSelector.bodyPart')}</p>
                 <Select value={selectedBodyPart} onValueChange={setSelectedBodyPart}>
@@ -175,7 +174,7 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
               </div>
             </div>
 
-            <ScrollArea className="h-[350px]">
+            <div>
               <div className="space-y-2">
                 {filteredExercises.length === 0 ? (
                   <p className="text-center text-muted-foreground py-8">{t('exerciseSelector.noResults')}</p>
@@ -187,7 +186,7 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
                     >
                       <button
                         onClick={() => handleSelect(exercise)}
-                        className="flex-1 text-left p-3 rounded-lg border hover:bg-accent transition-colors"
+                        className="min-w-0 flex-1 text-left p-3 rounded-lg border hover:bg-accent transition-colors"
                       >
                         <div className="flex gap-3">
                           {exercise.imageUrl && (
@@ -226,7 +225,7 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
                   ))
                 )}
               </div>
-            </ScrollArea>
+            </div>
           </div>
         </DialogContent>
       </Dialog>

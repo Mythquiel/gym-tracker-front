@@ -1,5 +1,11 @@
 export const translations = {
   pl: {
+    'nav.main': 'Nawigacja główna',
+    'nav.openMenu': 'Otwórz menu',
+    'nav.home': 'Start',
+    'nav.lightMode': 'Włącz jasny motyw',
+    'nav.darkMode': 'Włącz ciemny motyw',
+
     'auth.passwordTooLong': 'Hasło jest zbyt długie. Użyj krótszego hasła.',
     'auth.forgotPassword': "Zapomniałam hasła",
     'auth.forgotPasswordTitle': "Odzyskaj dostęp",
@@ -308,6 +314,12 @@ export const translations = {
   },
 
   en: {
+    'nav.main': 'Main navigation',
+    'nav.openMenu': 'Open menu',
+    'nav.home': 'Home',
+    'nav.lightMode': 'Switch to light mode',
+    'nav.darkMode': 'Switch to dark mode',
+
     'auth.passwordTooLong': 'This password is too long. Use a shorter password.',
     'auth.forgotPassword': "Forgot password?",
     'auth.forgotPasswordTitle': "Recover your account",

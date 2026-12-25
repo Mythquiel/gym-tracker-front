@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Trash2, GripVertical } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { WorkoutExercise, Set } from '@/types';
 import { SetInput } from './SetInput';
 import { useTranslation } from '@/i18n/useTranslation';
@@ -32,19 +32,18 @@ export function ExerciseCard({
     <>
       <Card>
         <CardHeader className="pb-3">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex items-start gap-3 flex-1">
+          <div className="flex items-start justify-between gap-2 sm:gap-4">
+            <div className="flex items-start gap-3 min-w-0 flex-1">
               {exercise.imageUrl && (
                 <img
                   src={exercise.imageUrl}
                   alt={exercise.name}
-                  className="w-20 h-20 rounded-lg object-cover flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
+                  className="w-12 h-12 sm:w-20 sm:h-20 rounded-lg object-cover flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
                   onClick={() => setDetailOpen(true)}
                 />
               )}
               <div className="flex-1 min-w-0">
                 <div className="flex items-start gap-2">
-                  <GripVertical className="h-5 w-5 text-muted-foreground mt-1 flex-shrink-0" />
                   <div className="flex-1 min-w-0">
                     <CardTitle
                       className="text-lg cursor-pointer hover:text-primary transition-colors"
@@ -67,6 +66,7 @@ export function ExerciseCard({
               variant="ghost"
               size="sm"
               onClick={onRemove}
+              aria-label={t('common.delete')}
               className="flex-shrink-0"
             >
               <Trash2 className="h-4 w-4" />

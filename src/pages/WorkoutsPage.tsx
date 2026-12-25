@@ -45,7 +45,7 @@ export function WorkoutsPage() {
               <Card className="hover:bg-accent transition-colors active:scale-[0.99]">
                 <CardContent className="pt-5 pb-5">
                   <div className="flex items-start justify-between">
-                    <div className="space-y-3 flex-1">
+                    <div className="space-y-3 min-w-0 flex-1">
                       <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                         <h3 className="font-semibold text-lg sm:text-xl">{workout.name}</h3>
                         {workout.completed ? (

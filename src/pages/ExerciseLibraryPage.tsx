@@ -164,11 +164,11 @@ export function ExerciseLibraryPage() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl sm:text-3xl font-bold">{t('exerciseLibrary.title')}</h1>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
-            <Button size="lg" className="h-12">
+            <Button size="lg" className="h-12 w-full sm:w-auto">
               <Plus className="h-5 w-5 mr-2" />
               {t('exerciseLibrary.addExercise')}
             </Button>
@@ -211,7 +211,7 @@ export function ExerciseLibraryPage() {
                     <Badge
                       key={muscle}
                       variant={newExercise.muscleGroups.includes(muscle) ? 'default' : 'outline'}
-                      className="cursor-pointer"
+                      className="min-h-11 sm:min-h-0 cursor-pointer"
                       onClick={() => toggleMuscleGroup(muscle)}
                     >
                       {muscle}
@@ -256,7 +256,7 @@ export function ExerciseLibraryPage() {
               <Badge
                 key={bp.value}
                 variant={selectedBodyParts.has(bp.value) ? 'default' : 'outline'}
-                className="cursor-pointer px-2.5 py-1 text-xs touch-manipulation"
+                className="min-h-11 sm:min-h-0 cursor-pointer px-2.5 py-1 text-xs touch-manipulation"
                 onClick={() => setSelectedBodyParts(prev => toggleInSet(prev, bp.value))}
               >
                 {t(bp.key)}
@@ -269,7 +269,7 @@ export function ExerciseLibraryPage() {
               <Badge
                 key={eq.value}
                 variant={selectedEquipment.has(eq.value) ? 'default' : 'outline'}
-                className="cursor-pointer px-2.5 py-1 text-xs touch-manipulation"
+                className="min-h-11 sm:min-h-0 cursor-pointer px-2.5 py-1 text-xs touch-manipulation"
                 onClick={() => setSelectedEquipment(prev => toggleInSet(prev, eq.value))}
               >
                 {eq.label}
@@ -282,7 +282,7 @@ export function ExerciseLibraryPage() {
               <Badge
                 key={d.value}
                 variant={selectedDifficulties.has(d.value) ? 'default' : 'outline'}
-                className="cursor-pointer px-2.5 py-1 text-xs touch-manipulation"
+                className="min-h-11 sm:min-h-0 cursor-pointer px-2.5 py-1 text-xs touch-manipulation"
                 onClick={() => setSelectedDifficulties(prev => toggleInSet(prev, d.value))}
               >
                 {t(d.key)}
@@ -311,7 +311,7 @@ export function ExerciseLibraryPage() {
         {filteredExercises.map((exercise) => (
           <Card
             key={exercise.id}
-            className="overflow-hidden cursor-pointer transition-shadow hover:shadow-lg"
+            className="overflow-hidden min-h-11 sm:min-h-0 cursor-pointer transition-shadow hover:shadow-lg"
             onClick={() => navigate(`/exercises/${exercise.id}`)}
           >
             <div className="flex p-3 gap-3">

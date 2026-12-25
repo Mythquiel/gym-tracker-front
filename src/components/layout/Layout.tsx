@@ -1,41 +1,34 @@
-import { useEffect } from 'react';
-import { Outlet } from 'react-router-dom';
-import { Sidebar } from './Sidebar';
+import { useEffect, useRef } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
+import { Sidebar, MobileNavigation } from './Sidebar';
 import { Header } from './Header';
 import { Toaster } from '@/components/ui/toaster';
 import { useGymStore } from '@/store/useGymStore';
 
 export function Layout() {
   const { settings, loading, initializeData } = useGymStore();
+  const { pathname } = useLocation();
+  const mainRef = useRef<HTMLElement>(null);
 
+  useEffect(() => { initializeData(); }, [initializeData]);
   useEffect(() => {
-    initializeData();
-  }, []);
-
-  useEffect(() => {
-    if (settings.darkMode) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
+    document.documentElement.classList.toggle('dark', settings.darkMode);
   }, [settings.darkMode]);
-
-  if (loading) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-background">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-      </div>
-    );
-  }
+  useEffect(() => { mainRef.current?.scrollTo(0, 0); }, [pathname]);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    <div className="app-shell flex overflow-hidden bg-background">
       <Sidebar />
-      <div className="flex flex-col flex-1 overflow-hidden">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <Header />
-        <main className="flex-1 overflow-y-auto p-4 pb-20 md:p-6 lg:p-8">
-          <Outlet />
+        <main ref={mainRef} className="app-main min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain" aria-busy={loading}>
+          {loading ? (
+            <div className="flex min-h-64 items-center justify-center">
+              <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
+            </div>
+          ) : <Outlet />}
         </main>
+        <MobileNavigation />
       </div>
       <Toaster />
     </div>

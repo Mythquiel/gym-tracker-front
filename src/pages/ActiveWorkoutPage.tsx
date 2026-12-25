@@ -65,10 +65,10 @@ export function ActiveWorkoutPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-24">
-      <Card className="sticky top-0 z-40 shadow-lg">
+      <Card className="sm:sticky sm:top-0 z-20 shadow-lg">
         <CardContent className="pt-4 pb-4">
           <div className="flex flex-col gap-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div className="flex-1 min-w-0">
                 <h1 className="text-xl sm:text-2xl font-bold truncate">{workout.name}</h1>
                 <p className="text-sm text-muted-foreground mt-1">
@@ -81,7 +81,7 @@ export function ActiveWorkoutPage() {
               </Badge>
             </div>
 
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div className="text-center">
                 <div className="text-2xl sm:text-3xl font-bold">{totalSets}</div>
                 <div className="text-xs text-muted-foreground">{t('activeWorkout.sets')}</div>
@@ -116,7 +116,7 @@ export function ActiveWorkoutPage() {
         </CardContent>
       </Card>
 
-      <div className="space-y-4 pb-32">
+      <div className="space-y-4">
         {workout.exercises.length === 0 ? (
           <Card className="border-2 border-dashed">
             <CardContent className="pt-6 pb-6 text-center">
@@ -145,7 +145,7 @@ export function ActiveWorkoutPage() {
       </div>
 
       {/* Floating Add Exercise Button */}
-      <div className="fixed bottom-20 right-4 z-50">
+      <div className="workout-add-button fixed z-30">
         <ExerciseSelector
           onSelect={(exerciseId) => addExerciseToWorkout(workout.id, exerciseId)}
           variant="fab"
