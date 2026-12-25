@@ -37,7 +37,8 @@ interface GymState {
   getExercise: (id: string) => Exercise | undefined;
 
   // Workout Exercise operations
-  addExerciseToWorkout: (workoutId: string, exerciseId: string) => Promise<void>;
+  /** Resolves with the id of the new workout exercise. */
+  addExerciseToWorkout: (workoutId: string, exerciseId: string) => Promise<string>;
   /** Removes right away and puts the exercise back (and rethrows) if the server refuses. */
   removeExerciseFromWorkout: (workoutId: string, workoutExerciseId: string) => Promise<void>;
 
@@ -250,6 +251,7 @@ export const useGymStore = create<GymState>()(
           workout.updatedAt = new Date().toISOString();
         }
       });
+      return we.id;
     },
 
     removeExerciseFromWorkout: async (workoutId, workoutExerciseId) => {
