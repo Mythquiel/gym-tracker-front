@@ -90,10 +90,16 @@ export function EditWorkoutPage() {
             <Label htmlFor="edit-name">{t('editWorkout.name')}</Label>
             <Input id="edit-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
             <div className="min-w-0 space-y-2">
               <Label htmlFor="edit-date">{t('editWorkout.date')}</Label>
-              <Input id="edit-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              <Input
+                id="edit-date"
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="block w-full min-w-0 appearance-none"
+              />
             </div>
             <div className="min-w-0 space-y-2">
               <Label htmlFor="edit-duration">{t('editWorkout.duration')}</Label>
@@ -102,6 +108,7 @@ export function EditWorkoutPage() {
                 type="number"
                 inputMode="numeric"
                 min={0}
+                className="w-full min-w-0"
                 value={minutes}
                 onChange={(e) => setMinutes(e.target.value)}
               />
