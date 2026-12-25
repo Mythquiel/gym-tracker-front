@@ -12,6 +12,7 @@ interface SetInputProps {
   showWeight?: boolean;
   showReps?: boolean;
   showDuration?: boolean;
+  showDistance?: boolean;
   onUpdate: (updates: Partial<Set>) => void;
   onDelete: () => void;
 }
@@ -32,6 +33,16 @@ function joinDuration(h: string, m: string, s: string): number | undefined {
   return hh * 3600 + mm * 60 + ss;
 }
 
+/** Distance is typed in km and stored in metres. */
+function kmToMeters(text: string): number | undefined {
+  const km = parseFloat(text.replace(',', '.'));
+  return isNaN(km) || km < 0 ? undefined : Math.round(km * 1000);
+}
+
+function metersToKm(meters: number | undefined): string {
+  return meters === undefined ? '' : String(Math.round(meters / 10) / 100);
+}
+
 function sameNumber(text: string, value: number | undefined): boolean {
   if (value === undefined) return text.trim() === '' || isNaN(parseFloat(text));
   return parseFloat(text) === value;
@@ -43,6 +54,7 @@ export function SetInput({
   showWeight = true,
   showReps = true,
   showDuration = false,
+  showDistance = false,
   onUpdate,
   onDelete,
 }: SetInputProps) {
@@ -50,6 +62,7 @@ export function SetInput({
 
   const [localWeight, setLocalWeight] = useState(set.weight?.toString() ?? '');
   const [localReps, setLocalReps] = useState(set.reps?.toString() ?? '');
+  const [localDistance, setLocalDistance] = useState(metersToKm(set.distance));
   const [dur, setDur] = useState(() => splitDuration(set.duration));
 
   // Follow the store only when it holds a different number than what is typed ("5." must stay "5.").
@@ -65,6 +78,10 @@ export function SetInput({
   useEffect(() => {
     setDur((prev) => (joinDuration(prev.h, prev.m, prev.s) === set.duration ? prev : splitDuration(set.duration)));
   }, [set.duration]);
+
+  useEffect(() => {
+    setLocalDistance((prev) => (kmToMeters(prev) === set.distance ? prev : metersToKm(set.distance)));
+  }, [set.distance]);
 
   // Every keystroke goes to the store at once, so adding a set (or finishing) always sees the latest value
   // even on iOS, where tapping a button does not blur the focused field.
@@ -84,6 +101,12 @@ export function SetInput({
     const next = { ...dur, [part]: value.replace(/\D/g, '') };
     setDur(next);
     onUpdate({ duration: joinDuration(next.h, next.m, next.s) });
+  };
+
+  const handleDistanceChange = (value: string) => {
+    if (!/^[0-9]*[.,]?[0-9]*$/.test(value)) return;
+    setLocalDistance(value);
+    onUpdate({ distance: kmToMeters(value) });
   };
 
   const commit = () => { void flushPendingSets(); };
@@ -131,31 +154,50 @@ export function SetInput({
         </div>
       )}
 
-      {showDuration && (
-        <div className="min-w-0 flex-[3] space-y-1">
-          <label className="text-xs text-muted-foreground font-medium">{t('setInput.duration')}</label>
-          <div className="flex gap-1.5">
-            {([
-              ['h', 'setInput.hoursShort'],
-              ['m', 'setInput.minutesShort'],
-              ['s', 'setInput.secondsShort'],
-            ] as const).map(([part, labelKey]) => (
-              <div key={part} className="min-w-0 flex-1">
-                <Input
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  aria-label={t(labelKey)}
-                  placeholder="0"
-                  value={dur[part]}
-                  onChange={(e) => handleDurationChange(part, e.target.value)}
-                  onBlur={commitDuration}
-                  className="px-1 text-center text-lg font-bold h-12"
-                />
-                <span className="mt-0.5 block text-center text-[10px] text-muted-foreground">{t(labelKey)}</span>
-              </div>
-            ))}
+      {(showDuration || showDistance) && (
+        <div className="min-w-0 flex-1 space-y-2">
+        {showDuration && (
+          <div className="space-y-1">
+            <label className="text-xs text-muted-foreground font-medium">{t('setInput.duration')}</label>
+            <div className="flex gap-1.5">
+              {([
+                ['h', 'setInput.hoursShort'],
+                ['m', 'setInput.minutesShort'],
+                ['s', 'setInput.secondsShort'],
+              ] as const).map(([part, labelKey]) => (
+                <div key={part} className="min-w-0 flex-1">
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    aria-label={t(labelKey)}
+                    placeholder="0"
+                    value={dur[part]}
+                    onChange={(e) => handleDurationChange(part, e.target.value)}
+                    onBlur={commitDuration}
+                    className="px-1 text-center text-lg font-bold h-12"
+                  />
+                  <span className="mt-0.5 block text-center text-[10px] text-muted-foreground">{t(labelKey)}</span>
+                </div>
+              ))}
+            </div>
           </div>
+        )}
+          {showDistance && (
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground font-medium">{t('setInput.distanceKm')}</label>
+              <Input
+                type="text"
+                inputMode="decimal"
+                aria-label={t('setInput.distanceKm')}
+                placeholder="0"
+                value={localDistance}
+                onChange={(e) => handleDistanceChange(e.target.value)}
+                onBlur={commit}
+                className="px-1 text-center text-lg font-bold h-12"
+              />
+            </div>
+          )}
         </div>
       )}
 

@@ -19,6 +19,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { formatDistanceKm } from '@/lib/exerciseFlags';
 import { useTranslation } from '@/i18n/useTranslation';
 
 export function WorkoutDetailPage() {
@@ -215,6 +216,16 @@ export function WorkoutDetailPage() {
                           </div>
                           <div className="text-xs text-muted-foreground">
                             {t('workoutDetail.reps')}
+                          </div>
+                        </div>
+                      )}
+                      {set.distance && (
+                        <div className="text-center">
+                          <div className="text-xl sm:text-2xl font-bold">
+                            {formatDistanceKm(set.distance)}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {t('workoutDetail.distance')}
                           </div>
                         </div>
                       )}

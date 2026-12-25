@@ -9,6 +9,7 @@ import { useTranslation } from '@/i18n/useTranslation';
 import { useGymStore } from '@/store/useGymStore';
 import { translateMuscle } from '@/lib/translations';
 import { formatDuration } from '@/lib/utils';
+import { formatDistanceKm, hasDistance } from '@/lib/exerciseFlags';
 import { ExerciseDetailDialog } from '@/components/exercise/ExerciseDetailDialog';
 
 interface ExerciseCardProps {
@@ -23,7 +24,10 @@ interface ExerciseCardProps {
 
 /** "60×8", "×8" or "45 s": one short token per set for the minimised summary. */
 function describeSet(set: Set, isCardio: boolean): string {
-  if (isCardio) return set.duration ? formatDuration(set.duration) : '–';
+  if (isCardio) {
+    const parts = [set.duration ? formatDuration(set.duration) : '', set.distance ? formatDistanceKm(set.distance) : ''].filter(Boolean);
+    return parts.length ? parts.join(' ') : '–';
+  }
   if (set.weight !== undefined && set.reps !== undefined) return `${set.weight}×${set.reps}`;
   if (set.weight !== undefined) return `${set.weight}`;
   if (set.reps !== undefined) return `×${set.reps}`;
@@ -142,6 +146,7 @@ export function ExerciseCard({
                       showWeight={!isCardio}
                       showReps={!isCardio}
                       showDuration={isCardio}
+                      showDistance={hasDistance(exercise)}
                       onUpdate={(updates) => onUpdateSet(set.id, updates)}
                       onDelete={() => onDeleteSet(set.id)}
                     />
