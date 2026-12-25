@@ -79,7 +79,7 @@ export function ActiveWorkoutPage() {
     toast({
       title: t('activeWorkout.congrats'),
       description:
-        t('activeWorkout.workoutFinished') + (kcal !== null ? ` ${t('calories.approx', { kcal })}` : ''),
+        t('activeWorkout.workoutFinished') + (kcal ? ` ${t('calories.approx', { kcal })}` : ''),
     });
 
     navigate(`/workouts/${workout.id}`);
