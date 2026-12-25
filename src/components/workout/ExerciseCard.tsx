@@ -8,6 +8,7 @@ import { SetInput } from './SetInput';
 import { useTranslation } from '@/i18n/useTranslation';
 import { useGymStore } from '@/store/useGymStore';
 import { translateMuscle } from '@/lib/translations';
+import { formatDuration } from '@/lib/utils';
 import { ExerciseDetailDialog } from '@/components/exercise/ExerciseDetailDialog';
 
 interface ExerciseCardProps {
@@ -22,7 +23,7 @@ interface ExerciseCardProps {
 
 /** "60×8", "×8" or "45 s": one short token per set for the minimised summary. */
 function describeSet(set: Set, isCardio: boolean): string {
-  if (isCardio) return set.duration ? `${set.duration} s` : '–';
+  if (isCardio) return set.duration ? formatDuration(set.duration) : '–';
   if (set.weight !== undefined && set.reps !== undefined) return `${set.weight}×${set.reps}`;
   if (set.weight !== undefined) return `${set.weight}`;
   if (set.reps !== undefined) return `×${set.reps}`;

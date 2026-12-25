@@ -16,6 +16,22 @@ interface SetInputProps {
   onDelete: () => void;
 }
 
+function splitDuration(total: number | undefined): { h: string; m: string; s: string } {
+  if (!total || total <= 0) return { h: '', m: '', s: '' };
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = Math.floor(total % 60);
+  return { h: h ? String(h) : '', m: m ? String(m) : '', s: s ? String(s) : '' };
+}
+
+/** Total seconds from the three fields; undefined while all of them are empty. */
+function joinDuration(h: string, m: string, s: string): number | undefined {
+  const parts = [h, m, s].map((v) => parseInt(v, 10));
+  if (parts.every(isNaN)) return undefined;
+  const [hh, mm, ss] = parts.map((v) => (isNaN(v) || v < 0 ? 0 : v));
+  return hh * 3600 + mm * 60 + ss;
+}
+
 function sameNumber(text: string, value: number | undefined): boolean {
   if (value === undefined) return text.trim() === '' || isNaN(parseFloat(text));
   return parseFloat(text) === value;
@@ -34,7 +50,7 @@ export function SetInput({
 
   const [localWeight, setLocalWeight] = useState(set.weight?.toString() ?? '');
   const [localReps, setLocalReps] = useState(set.reps?.toString() ?? '');
-  const [localDuration, setLocalDuration] = useState(set.duration?.toString() ?? '');
+  const [dur, setDur] = useState(() => splitDuration(set.duration));
 
   // Follow the store only when it holds a different number than what is typed ("5." must stay "5.").
   useEffect(() => {
@@ -45,8 +61,9 @@ export function SetInput({
     setLocalReps((prev) => (sameNumber(prev, set.reps) ? prev : set.reps?.toString() ?? ''));
   }, [set.reps]);
 
+  // Hours, minutes and seconds are typed separately; only re-split when the store holds a different total.
   useEffect(() => {
-    setLocalDuration((prev) => (sameNumber(prev, set.duration) ? prev : set.duration?.toString() ?? ''));
+    setDur((prev) => (joinDuration(prev.h, prev.m, prev.s) === set.duration ? prev : splitDuration(set.duration)));
   }, [set.duration]);
 
   // Every keystroke goes to the store at once, so adding a set (or finishing) always sees the latest value
@@ -63,13 +80,19 @@ export function SetInput({
     onUpdate({ reps: isNaN(parsed) ? undefined : parsed });
   };
 
-  const handleDurationChange = (value: string) => {
-    setLocalDuration(value);
-    const parsed = parseInt(value);
-    onUpdate({ duration: isNaN(parsed) ? undefined : parsed });
+  const handleDurationChange = (part: 'h' | 'm' | 's', value: string) => {
+    const next = { ...dur, [part]: value.replace(/\D/g, '') };
+    setDur(next);
+    onUpdate({ duration: joinDuration(next.h, next.m, next.s) });
   };
 
   const commit = () => { void flushPendingSets(); };
+
+  // On leaving a field, show the time normalised (90 s becomes 1 min 30 s).
+  const commitDuration = () => {
+    setDur(splitDuration(joinDuration(dur.h, dur.m, dur.s)));
+    commit();
+  };
 
   return (
     <div className="flex items-center gap-2 p-2 sm:gap-3 sm:p-3 rounded-lg border bg-card">
@@ -109,18 +132,30 @@ export function SetInput({
       )}
 
       {showDuration && (
-        <div className="min-w-0 flex-1 space-y-1">
-          <label className="text-xs text-muted-foreground font-medium">{t('setInput.seconds')}</label>
-          <Input
-            type="number"
-            inputMode="numeric"
-            aria-label={t('setInput.seconds')}
-            placeholder="0"
-            value={localDuration}
-            onChange={(e) => handleDurationChange(e.target.value)}
-            onBlur={commit}
-            className="px-1 text-center text-lg font-bold h-12"
-          />
+        <div className="min-w-0 flex-[3] space-y-1">
+          <label className="text-xs text-muted-foreground font-medium">{t('setInput.duration')}</label>
+          <div className="flex gap-1.5">
+            {([
+              ['h', 'setInput.hoursShort'],
+              ['m', 'setInput.minutesShort'],
+              ['s', 'setInput.secondsShort'],
+            ] as const).map(([part, labelKey]) => (
+              <div key={part} className="min-w-0 flex-1">
+                <Input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  aria-label={t(labelKey)}
+                  placeholder="0"
+                  value={dur[part]}
+                  onChange={(e) => handleDurationChange(part, e.target.value)}
+                  onBlur={commitDuration}
+                  className="px-1 text-center text-lg font-bold h-12"
+                />
+                <span className="mt-0.5 block text-center text-[10px] text-muted-foreground">{t(labelKey)}</span>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

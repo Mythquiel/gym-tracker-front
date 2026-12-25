@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { ArrowLeft, Calendar, Clock, Pencil, Trash2 } from 'lucide-react';
 import { useGymStore } from '@/store/useGymStore';
-import { formatDate, formatTime, formatWeight } from '@/lib/utils';
+import { formatDate, formatDuration, formatTime, formatWeight } from '@/lib/utils';
 import { calculateWorkoutVolume } from '@/lib/calculations';
 import { bodyDataFromSettings, estimateWorkoutCalories } from '@/lib/calories';
 import {
@@ -221,10 +221,10 @@ export function WorkoutDetailPage() {
                       {set.duration && (
                         <div className="text-center">
                           <div className="text-xl sm:text-2xl font-bold">
-                            {set.duration}
+                            {formatDuration(set.duration)}
                           </div>
                           <div className="text-xs text-muted-foreground">
-                            {t('workoutDetail.seconds')}
+                            {t('setInput.duration')}
                           </div>
                         </div>
                       )}
