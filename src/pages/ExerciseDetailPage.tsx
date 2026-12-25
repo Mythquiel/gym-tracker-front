@@ -95,7 +95,7 @@ export function ExerciseDetailPage() {
         <Button variant="ghost" size="icon" onClick={() => navigate('/exercises')}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <h1 className="text-2xl sm:text-3xl font-bold">{displayName}</h1>
           {subtitle && (
             <p className="text-sm text-muted-foreground mt-1">{subtitle}</p>

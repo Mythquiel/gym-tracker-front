@@ -18,7 +18,7 @@ export function PersonalRecordsWidget() {
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
+      <CardHeader className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
         <CardTitle className="flex items-center gap-2">
           <Trophy className="h-5 w-5 text-yellow-500" />
           {t('dashboard.personalRecords')}
@@ -32,7 +32,7 @@ export function PersonalRecordsWidget() {
           {records.map((record) => (
             <div
               key={record.exerciseId}
-              className="flex items-center justify-between p-3 rounded-lg bg-accent/50"
+              className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg bg-accent/50"
             >
               <div className="space-y-1">
                 <p className="font-medium text-sm">{record.exerciseName}</p>

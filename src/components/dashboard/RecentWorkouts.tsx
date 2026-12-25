@@ -39,7 +39,7 @@ export function RecentWorkouts() {
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
+      <CardHeader className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
         <CardTitle>{t('dashboard.recentWorkouts')}</CardTitle>
         <Button variant="ghost" size="sm" asChild>
           <Link to="/workouts">{t('dashboard.viewAll')}</Link>
@@ -54,9 +54,9 @@ export function RecentWorkouts() {
               className="block"
             >
               <div className="flex items-start justify-between p-3 rounded-lg hover:bg-accent transition-colors">
-                <div className="space-y-1 flex-1">
+                <div className="space-y-1 min-w-0 flex-1">
                   <p className="font-medium">{workout.name}</p>
-                  <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                     <span className="flex items-center gap-1">
                       <Calendar className="h-3 w-3" />
                       {formatDate(workout.date)}

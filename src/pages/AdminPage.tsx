@@ -103,7 +103,7 @@ export function AdminPage() {
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
-      <h1 className="text-3xl font-bold">{t('admin.title')}</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold">{t('admin.title')}</h1>
 
       <Card>
         <CardHeader>
@@ -154,7 +154,7 @@ export function AdminPage() {
           {created && (
             <div className="rounded-lg border bg-muted/40 p-4 space-y-3" role="status">
               <p className="text-xs uppercase tracking-wider text-muted-foreground">{t('admin.newCode')}</p>
-              <p className="font-mono text-3xl font-bold tracking-widest select-all">{created.code}</p>
+              <p className="font-mono text-2xl sm:text-3xl font-bold tracking-widest select-all">{created.code}</p>
 
               <div className="flex flex-col sm:flex-row gap-2">
                 <Button variant="outline" className="h-11" onClick={() => copy(created.code)}>

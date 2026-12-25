@@ -73,7 +73,7 @@ export function ProgressPage() {
               {personalRecords.map((record) => (
                 <div
                   key={record.exerciseId}
-                  className="flex items-center justify-between p-3 rounded-lg border bg-card"
+                  className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg border bg-card"
                 >
                   <div className="space-y-1">
                     <p className="font-medium">{record.exerciseName}</p>

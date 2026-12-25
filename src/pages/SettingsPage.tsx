@@ -81,7 +81,7 @@ function PreferencesCard() {
                 <Badge
                   key={bp.value}
                   variant={isHidden ? 'outline' : 'default'}
-                  className={`cursor-pointer px-3 py-1.5 text-xs touch-manipulation transition-opacity ${isHidden ? 'opacity-40 line-through' : ''}`}
+                  className={`min-h-11 sm:min-h-0 cursor-pointer px-3 py-1.5 text-xs touch-manipulation transition-opacity ${isHidden ? 'opacity-40 line-through' : ''}`}
                   onClick={() => toggleBodyPart(bp.value)}
                 >
                   {t(bp.key)}
@@ -99,7 +99,7 @@ function PreferencesCard() {
                 <Badge
                   key={eq.value}
                   variant={isHidden ? 'outline' : 'default'}
-                  className={`cursor-pointer px-3 py-1.5 text-xs touch-manipulation transition-opacity ${isHidden ? 'opacity-40 line-through' : ''}`}
+                  className={`min-h-11 sm:min-h-0 cursor-pointer px-3 py-1.5 text-xs touch-manipulation transition-opacity ${isHidden ? 'opacity-40 line-through' : ''}`}
                   onClick={() => toggleEquipment(eq.value)}
                 >
                   {eq.label}
@@ -182,7 +182,7 @@ export function SettingsPage() {
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
-      <h1 className="text-3xl font-bold">{t('settings.title')}</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold">{t('settings.title')}</h1>
 
       <Card>
         <CardHeader>
@@ -190,7 +190,7 @@ export function SettingsPage() {
           <CardDescription>{t('settings.accountDesc')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="font-medium">{user?.displayName || user?.username}</p>
               <p className="text-sm text-muted-foreground">{user?.email}</p>
@@ -259,7 +259,7 @@ export function SettingsPage() {
           <CardDescription>{t('settings.appearanceDesc')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <Label>{t('settings.theme')}</Label>
               <p className="text-sm text-muted-foreground">
@@ -278,7 +278,7 @@ export function SettingsPage() {
               )}
             </Button>
           </div>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <Label>{t('settings.language')}</Label>
               <p className="text-sm text-muted-foreground">
@@ -309,7 +309,7 @@ export function SettingsPage() {
           <CardDescription>{t('settings.unitsDesc')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
             <Label htmlFor="weight-unit">{t('settings.weightUnit')}</Label>
             <Select
               value={settings.weightUnit}
@@ -327,7 +327,7 @@ export function SettingsPage() {
             </Select>
           </div>
 
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
             <Label htmlFor="rest-time">{t('settings.defaultRestTime')}</Label>
             <Select
               value={settings.defaultRestTime.toString()}
@@ -375,11 +375,11 @@ export function SettingsPage() {
           <CardDescription>Log · Track · Progress</CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">
-          <div className="flex justify-between text-sm">
+          <div className="flex flex-wrap justify-between gap-2 text-sm">
             <span className="text-muted-foreground">{t('settings.version')}</span>
             <span className="font-medium">1.0</span>
           </div>
-          <div className="flex justify-between text-sm">
+          <div className="flex flex-wrap justify-between gap-2 text-sm">
             <span className="text-muted-foreground">{t('settings.contact')}</span>
             <a href="mailto:ma.switala@gmail.com" className="font-medium text-primary hover:underline">
               ma.switala@gmail.com

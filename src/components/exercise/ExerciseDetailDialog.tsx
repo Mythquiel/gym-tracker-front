@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Dumbbell, Target, Layers, ListOrdered, Lightbulb, BarChart3 } from 'lucide-react';
 import { Exercise } from '@/types';
 import {
@@ -80,14 +79,14 @@ export function ExerciseDetailDialog({ exercise, open, onOpenChange }: ExerciseD
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg max-h-[85vh] p-0">
-        <DialogHeader className="px-6 pt-6 pb-0">
+      <DialogContent className="max-w-lg p-0 sm:p-0">
+        <DialogHeader className="px-4 pt-5 pb-0 pr-12 sm:px-6 sm:pr-12">
           <DialogTitle className="text-xl">{displayName}</DialogTitle>
           {subtitle && (
             <p className="text-sm text-muted-foreground">{subtitle}</p>
           )}
         </DialogHeader>
-        <ScrollArea className="max-h-[calc(85vh-80px)] px-6 pb-6">
+        <div className="px-4 pb-4 sm:px-6 sm:pb-6">
           <div className="space-y-4 pt-2">
             <ExerciseAnimation imageUrl={exercise.imageUrl} imageUrlPeak={exercise.imageUrlPeak} t={t} />
 
@@ -180,7 +179,7 @@ export function ExerciseDetailDialog({ exercise, open, onOpenChange }: ExerciseD
               </div>
             )}
           </div>
-        </ScrollArea>
+        </div>
       </DialogContent>
     </Dialog>
   );

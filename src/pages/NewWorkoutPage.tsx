@@ -39,7 +39,7 @@ export function NewWorkoutPage() {
   };
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6 pb-24 px-4 pt-4">
+    <div className="max-w-2xl mx-auto space-y-6">
       <div className="flex items-center gap-3">
         <Button
           variant="ghost"

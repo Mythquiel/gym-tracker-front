@@ -58,48 +58,54 @@ export function SetInput({
   };
 
   return (
-    <div className="flex items-center gap-3 p-3 rounded-lg border bg-card">
-      <span className="text-base font-bold w-8 text-center text-muted-foreground">{index + 1}</span>
+    <div className="flex items-center gap-2 p-2 sm:gap-3 sm:p-3 rounded-lg border bg-card">
+      <span className="text-base font-bold w-5 shrink-0 sm:w-8 text-center text-muted-foreground">{index + 1}</span>
 
       {showWeight && (
-        <div className="flex-1 space-y-1">
+        <div className="min-w-0 flex-1 space-y-1">
           <label className="text-xs text-muted-foreground font-medium">{t('setInput.weight')}</label>
           <Input
             type="number"
+            inputMode="decimal"
+            aria-label={t('setInput.weight')}
             step="0.5"
             placeholder="0"
             value={localWeight}
             onChange={(e) => setLocalWeight(e.target.value)}
             onBlur={handleWeightBlur}
-            className="text-center text-lg font-bold h-12"
+            className="px-1 text-center text-lg font-bold h-12"
           />
         </div>
       )}
 
       {showReps && (
-        <div className="flex-1 space-y-1">
+        <div className="min-w-0 flex-1 space-y-1">
           <label className="text-xs text-muted-foreground font-medium">{t('setInput.reps')}</label>
           <Input
             type="number"
+            inputMode="numeric"
+            aria-label={t('setInput.reps')}
             placeholder="0"
             value={localReps}
             onChange={(e) => setLocalReps(e.target.value)}
             onBlur={handleRepsBlur}
-            className="text-center text-lg font-bold h-12"
+            className="px-1 text-center text-lg font-bold h-12"
           />
         </div>
       )}
 
       {showDuration && (
-        <div className="flex-1 space-y-1">
+        <div className="min-w-0 flex-1 space-y-1">
           <label className="text-xs text-muted-foreground font-medium">{t('setInput.seconds')}</label>
           <Input
             type="number"
+            inputMode="numeric"
+            aria-label={t('setInput.seconds')}
             placeholder="0"
             value={localDuration}
             onChange={(e) => setLocalDuration(e.target.value)}
             onBlur={handleDurationBlur}
-            className="text-center text-lg font-bold h-12"
+            className="px-1 text-center text-lg font-bold h-12"
           />
         </div>
       )}
@@ -108,6 +114,7 @@ export function SetInput({
         variant="ghost"
         size="icon"
         onClick={onDelete}
+        aria-label={t('common.delete')}
         className="h-10 w-10 flex-shrink-0 text-muted-foreground hover:text-destructive"
       >
         <Trash2 className="h-4 w-4" />
