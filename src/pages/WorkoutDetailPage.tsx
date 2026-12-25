@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { ArrowLeft, Calendar, Clock, Trash2 } from 'lucide-react';
+import { ArrowLeft, Calendar, Clock, Pencil, Trash2 } from 'lucide-react';
 import { useGymStore } from '@/store/useGymStore';
 import { formatDate, formatTime, formatWeight } from '@/lib/utils';
 import { calculateWorkoutVolume } from '@/lib/calculations';
@@ -51,14 +51,29 @@ export function WorkoutDetailPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={() => navigate('/workouts')}>
+      <div className="flex items-center gap-2">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => navigate('/workouts')}
+          aria-label={t('workoutDetail.backToWorkouts')}
+          className="h-11 w-11 shrink-0"
+        >
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <h1 className="text-2xl sm:text-3xl font-bold min-w-0 flex-1">{workout.name}</h1>
+        <h1 className="line-clamp-2 min-w-0 flex-1 break-words text-xl font-bold sm:text-3xl">{workout.name}</h1>
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={() => navigate(`/workouts/${workout.id}/edit`)}
+          aria-label={t('workoutDetail.edit')}
+          className="h-11 w-11 shrink-0"
+        >
+          <Pencil className="h-4 w-4" />
+        </Button>
         <AlertDialog>
           <AlertDialogTrigger asChild>
-            <Button variant="destructive" size="icon">
+            <Button variant="destructive" size="icon" aria-label={t('workoutDetail.delete')} className="h-11 w-11 shrink-0">
               <Trash2 className="h-4 w-4" />
             </Button>
           </AlertDialogTrigger>
@@ -98,6 +113,13 @@ export function WorkoutDetailPage() {
               )}
             </div>
           </div>
+
+          {workout.notes && (
+            <p className="mt-4 whitespace-pre-wrap rounded-lg bg-muted/50 p-3 text-sm">
+              <span className="font-medium">{t('workoutDetail.notes')}: </span>
+              {workout.notes}
+            </p>
+          )}
 
           <Separator className="my-4" />
 

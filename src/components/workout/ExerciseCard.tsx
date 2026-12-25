@@ -2,22 +2,37 @@ import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
 import { WorkoutExercise, Set } from '@/types';
 import { SetInput } from './SetInput';
 import { useTranslation } from '@/i18n/useTranslation';
+import { useGymStore } from '@/store/useGymStore';
+import { translateMuscle } from '@/lib/translations';
 import { ExerciseDetailDialog } from '@/components/exercise/ExerciseDetailDialog';
 
 interface ExerciseCardProps {
   workoutExercise: WorkoutExercise;
+  expanded: boolean;
+  onToggle: () => void;
   onAddSet: () => void;
   onUpdateSet: (setId: string, updates: Partial<Set>) => void;
   onDeleteSet: (setId: string) => void;
   onRemove: () => void;
 }
 
+/** "60×8", "×8" or "45 s": one short token per set for the minimised summary. */
+function describeSet(set: Set, isCardio: boolean): string {
+  if (isCardio) return set.duration ? `${set.duration} s` : '–';
+  if (set.weight !== undefined && set.reps !== undefined) return `${set.weight}×${set.reps}`;
+  if (set.weight !== undefined) return `${set.weight}`;
+  if (set.reps !== undefined) return `×${set.reps}`;
+  return '–';
+}
+
 export function ExerciseCard({
   workoutExercise,
+  expanded,
+  onToggle,
   onAddSet,
   onUpdateSet,
   onDeleteSet,
@@ -26,91 +41,122 @@ export function ExerciseCard({
   const { exercise, sets } = workoutExercise;
   const isCardio = exercise.category === 'cardio';
   const { t } = useTranslation();
+  const weightUnit = useGymStore((state) => state.settings.weightUnit);
   const [detailOpen, setDetailOpen] = useState(false);
+
+  const summary = sets.map((s) => describeSet(s, isCardio)).join(' · ') + (isCardio ? '' : ` ${weightUnit}`);
 
   return (
     <>
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-start justify-between gap-2 sm:gap-4">
-            <div className="flex items-start gap-3 min-w-0 flex-1">
-              {exercise.imageUrl && (
-                <img
-                  src={exercise.imageUrl}
-                  alt={exercise.name}
-                  className="w-12 h-12 sm:w-20 sm:h-20 rounded-lg object-cover flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
-                  onClick={() => setDetailOpen(true)}
-                />
-              )}
-              <div className="flex-1 min-w-0">
-                <div className="flex items-start gap-2">
-                  <div className="flex-1 min-w-0">
+      <Card id={`we-${workoutExercise.id}`} className="scroll-mt-4 sm:scroll-mt-40">
+        {!expanded ? (
+          // Minimised: one tappable row with the name and a one-line summary of the sets.
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={false}
+            aria-label={`${t('exerciseCard.expand')}: ${exercise.name}`}
+            className="flex min-h-16 w-full items-center gap-3 rounded-xl p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {exercise.imageUrl && (
+              <img src={exercise.imageUrl} alt="" className="h-10 w-10 flex-shrink-0 rounded-md object-cover" />
+            )}
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-semibold">{exercise.name}</div>
+              <div className="truncate text-sm text-muted-foreground">
+                {sets.length === 0 ? (
+                  t('exerciseCard.noSets')
+                ) : (
+                  <>
+                    <span className="font-medium">{t('exerciseCard.setsLabel')}: {sets.length}</span>
+                    <span> · {summary}</span>
+                  </>
+                )}
+              </div>
+            </div>
+            <ChevronDown className="h-5 w-5 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
+          </button>
+        ) : (
+          <>
+            <CardHeader className="pb-3">
+              <div className="flex items-start justify-between gap-2 sm:gap-4">
+                <div className="flex min-w-0 flex-1 items-start gap-3">
+                  {exercise.imageUrl && (
+                    <img
+                      src={exercise.imageUrl}
+                      alt={exercise.name}
+                      className="h-12 w-12 flex-shrink-0 cursor-pointer rounded-lg object-cover transition-opacity hover:opacity-80 sm:h-20 sm:w-20"
+                      onClick={() => setDetailOpen(true)}
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
                     <CardTitle
-                      className="text-lg cursor-pointer hover:text-primary transition-colors"
+                      className="cursor-pointer text-lg transition-colors hover:text-primary"
                       onClick={() => setDetailOpen(true)}
                     >
                       {exercise.name}
                     </CardTitle>
-                    <div className="flex flex-wrap gap-1 mt-2">
+                    <div className="mt-2 flex flex-wrap gap-1">
                       {exercise.muscleGroups.map((muscle) => (
                         <Badge key={muscle} variant="secondary" className="text-xs">
-                          {muscle}
+                          {translateMuscle(muscle)}
                         </Badge>
                       ))}
                     </div>
                   </div>
                 </div>
+                <div className="flex flex-shrink-0 items-center">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={onToggle}
+                    aria-expanded={true}
+                    aria-label={`${t('exerciseCard.collapse')}: ${exercise.name}`}
+                    className="h-10 w-10"
+                  >
+                    <ChevronUp className="h-5 w-5" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={onRemove}
+                    aria-label={t('common.delete')}
+                    className="h-10 w-10"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
               </div>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onRemove}
-              aria-label={t('common.delete')}
-              className="flex-shrink-0"
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {sets.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-4">
-              {t('exerciseCard.addFirstSet')}
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {sets.map((set, index) => (
-                <SetInput
-                  key={set.id}
-                  set={set}
-                  index={index}
-                  showWeight={!isCardio}
-                  showReps={!isCardio}
-                  showDuration={isCardio}
-                  onUpdate={(updates) => onUpdateSet(set.id, updates)}
-                  onDelete={() => onDeleteSet(set.id)}
-                />
-              ))}
-            </div>
-          )}
-          <Button
-            variant="outline"
-            size="lg"
-            className="w-full h-12 mt-4"
-            onClick={onAddSet}
-          >
-            <Plus className="h-5 w-5 mr-2" />
-            {t('exerciseCard.addSet')}
-          </Button>
-        </CardContent>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {sets.length === 0 ? (
+                <p className="py-4 text-center text-sm text-muted-foreground">{t('exerciseCard.addFirstSet')}</p>
+              ) : (
+                <div className="space-y-3">
+                  {sets.map((set, index) => (
+                    <SetInput
+                      key={set.id}
+                      set={set}
+                      index={index}
+                      showWeight={!isCardio}
+                      showReps={!isCardio}
+                      showDuration={isCardio}
+                      onUpdate={(updates) => onUpdateSet(set.id, updates)}
+                      onDelete={() => onDeleteSet(set.id)}
+                    />
+                  ))}
+                </div>
+              )}
+              <Button variant="outline" size="lg" className="mt-4 h-12 w-full" onClick={onAddSet}>
+                <Plus className="mr-2 h-5 w-5" />
+                {t('exerciseCard.addSet')}
+              </Button>
+            </CardContent>
+          </>
+        )}
       </Card>
 
-      <ExerciseDetailDialog
-        exercise={exercise}
-        open={detailOpen}
-        onOpenChange={setDetailOpen}
-      />
+      <ExerciseDetailDialog exercise={exercise} open={detailOpen} onOpenChange={setDetailOpen} />
     </>
   );
 }

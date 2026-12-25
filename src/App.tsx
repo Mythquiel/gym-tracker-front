@@ -3,6 +3,7 @@ import { Layout } from './components/layout/Layout'
 import { Dashboard } from './pages/Dashboard'
 import { WorkoutsPage } from './pages/WorkoutsPage'
 import { WorkoutDetailPage } from './pages/WorkoutDetailPage'
+import { EditWorkoutPage } from './pages/EditWorkoutPage'
 import { NewWorkoutPage } from './pages/NewWorkoutPage'
 import { ActiveWorkoutPage } from './pages/ActiveWorkoutPage'
 import { ProgressPage } from './pages/ProgressPage'
@@ -84,6 +85,7 @@ function App() {
               <Route path="dashboard" element={<Dashboard />} />
               <Route path="workouts" element={<WorkoutsPage />} />
               <Route path="workouts/:id" element={<WorkoutDetailPage />} />
+              <Route path="workouts/:id/edit" element={<EditWorkoutPage />} />
               <Route path="workouts/new" element={<NewWorkoutPage />} />
               <Route path="workouts/active/:id" element={<ActiveWorkoutPage />} />
               <Route path="progress" element={<ProgressPage />} />
