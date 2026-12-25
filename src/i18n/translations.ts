@@ -198,6 +198,8 @@ export const translations = {
     'setInput.minutesShort': 'min',
     'setInput.secondsShort': 'sek.',
     'setInput.duration': 'Czas',
+    'setInput.distanceKm': 'Dystans (km)',
+    'workoutDetail.distance': 'Dystans',
 
     // Exercise Card
     'exerciseCard.addFirstSet': 'Dodaj pierwszą serię',
@@ -565,6 +567,8 @@ export const translations = {
     'setInput.minutesShort': 'min',
     'setInput.secondsShort': 'sec',
     'setInput.duration': 'Time',
+    'setInput.distanceKm': 'Distance (km)',
+    'workoutDetail.distance': 'Distance',
 
     // Exercise Card
     'exerciseCard.addFirstSet': 'Add first set',
