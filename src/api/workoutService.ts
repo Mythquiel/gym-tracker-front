@@ -200,7 +200,7 @@ export const profileApi = {
     return data;
   },
 
-  update: async (updates: { displayName?: string; weightUnit?: string; darkMode?: boolean; defaultRestTime?: number; hiddenBodyParts?: string[]; hiddenEquipment?: string[] }) => {
+  update: async (updates: { displayName?: string; weightUnit?: string; darkMode?: boolean; defaultRestTime?: number; hiddenBodyParts?: string[]; hiddenEquipment?: string[]; caloriesEnabled?: boolean; bodyWeightKg?: number; heightCm?: number; ageYears?: number; sex?: 'male' | 'female' | 'none' }) => {
     const { data } = await api.put('/api/profile', updates);
     return data;
   },

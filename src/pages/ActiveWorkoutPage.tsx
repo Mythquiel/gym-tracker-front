@@ -8,6 +8,7 @@ import { useGymStore, flushPendingSets } from '@/store/useGymStore';
 import { useTimer } from '@/hooks/useTimer';
 import { WorkoutExercises } from '@/components/workout/WorkoutExercises';
 import { formatTime } from '@/lib/utils';
+import { bodyDataFromSettings, estimateWorkoutCalories } from '@/lib/calories';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from '@/i18n/useTranslation';
 
@@ -16,7 +17,7 @@ export function ActiveWorkoutPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { t } = useTranslation();
-  const { getWorkout, updateWorkout } = useGymStore();
+  const { getWorkout, updateWorkout, settings } = useGymStore();
   const workout = id ? getWorkout(id) : null;
   const { seconds, isRunning, start, pause } = useTimer();
 
@@ -73,9 +74,12 @@ export function ActiveWorkoutPage() {
       return;
     }
 
+    const body = bodyDataFromSettings(settings);
+    const kcal = body ? estimateWorkoutCalories({ ...workout, duration: seconds }, body) : null;
     toast({
       title: t('activeWorkout.congrats'),
-      description: t('activeWorkout.workoutFinished'),
+      description:
+        t('activeWorkout.workoutFinished') + (kcal !== null ? ` ${t('calories.approx', { kcal })}` : ''),
     });
 
     navigate(`/workouts/${workout.id}`);
