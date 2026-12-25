@@ -1,4 +1,4 @@
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -7,6 +7,7 @@ import { ArrowLeft, Calendar, Clock, Pencil, Trash2 } from 'lucide-react';
 import { useGymStore } from '@/store/useGymStore';
 import { formatDate, formatTime, formatWeight } from '@/lib/utils';
 import { calculateWorkoutVolume } from '@/lib/calculations';
+import { bodyDataFromSettings, estimateWorkoutCalories } from '@/lib/calories';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,6 +44,9 @@ export function WorkoutDetailPage() {
     (total, ex) => total + ex.sets.filter((s) => s.completed).length,
     0
   );
+
+  const body = bodyDataFromSettings(settings);
+  const kcal = workout.completed && body ? estimateWorkoutCalories(workout, body) : null;
 
   const handleDelete = async () => {
     await deleteWorkout(workout.id);
@@ -123,7 +127,7 @@ export function WorkoutDetailPage() {
 
           <Separator className="my-4" />
 
-          <div className="grid grid-cols-3 gap-2 sm:gap-4 text-center">
+          <div className={`grid gap-2 text-center sm:gap-4 ${kcal !== null ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
             <div>
               <div className="text-xl sm:text-2xl font-bold">{workout.exercises.length}</div>
               <div className="text-sm text-muted-foreground">{t('workoutDetail.exercises')}</div>
@@ -140,7 +144,21 @@ export function WorkoutDetailPage() {
                 {t('workoutDetail.volume')} ({settings.weightUnit})
               </div>
             </div>
+            {kcal !== null && (
+              <div>
+                <div className="text-xl sm:text-2xl font-bold">{t('calories.approx', { kcal })}</div>
+                <div className="text-sm text-muted-foreground">{t('calories.label')}</div>
+              </div>
+            )}
           </div>
+          {workout.completed && settings.caloriesEnabled && !body && (
+            <p className="mt-4 text-center text-sm text-muted-foreground">
+              {t('calories.missingData')}{' '}
+              <Link to="/settings" className="font-medium text-foreground underline">
+                {t('calories.openSettings')}
+              </Link>
+            </p>
+          )}
         </CardContent>
       </Card>
 

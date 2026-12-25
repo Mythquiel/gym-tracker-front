@@ -70,6 +70,12 @@ export interface UserSettings {
   language: 'pl' | 'en';
   hiddenBodyParts: string[];
   hiddenEquipment: string[];
+  // Optional calorie estimate (off by default)
+  caloriesEnabled: boolean;
+  bodyWeightKg: number | null;
+  heightCm: number | null;
+  ageYears: number | null;
+  sex: 'male' | 'female' | null;
 }
 
 export interface ExerciseProgress {

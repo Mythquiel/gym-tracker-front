@@ -122,6 +122,11 @@ const initialSettings: UserSettings = {
   language: (localStorage.getItem('gym-language') as 'pl' | 'en') || 'pl',
   hiddenBodyParts: [],
   hiddenEquipment: [],
+  caloriesEnabled: false,
+  bodyWeightKg: null,
+  heightCm: null,
+  ageYears: null,
+  sex: null,
 };
 
 export const useGymStore = create<GymState>()(
@@ -161,6 +166,11 @@ export const useGymStore = create<GymState>()(
           state.settings.defaultRestTime = profile.defaultRestTime || 90;
           state.settings.hiddenBodyParts = profile.hiddenBodyParts || [];
           state.settings.hiddenEquipment = profile.hiddenEquipment || [];
+          state.settings.caloriesEnabled = profile.caloriesEnabled ?? false;
+          state.settings.bodyWeightKg = profile.bodyWeightKg ?? null;
+          state.settings.heightCm = profile.heightCm ?? null;
+          state.settings.ageYears = profile.ageYears ?? null;
+          state.settings.sex = profile.sex ?? null;
         });
       } catch (err: any) {
         set({ error: err.message });
@@ -376,6 +386,12 @@ export const useGymStore = create<GymState>()(
           defaultRestTime: updates.defaultRestTime,
           hiddenBodyParts: updates.hiddenBodyParts,
           hiddenEquipment: updates.hiddenEquipment,
+          caloriesEnabled: updates.caloriesEnabled,
+          bodyWeightKg: updates.bodyWeightKg ?? undefined,
+          heightCm: updates.heightCm ?? undefined,
+          ageYears: updates.ageYears ?? undefined,
+          // The API clears the value with "none"; null in the store means "not given".
+          sex: updates.sex === undefined ? undefined : updates.sex ?? 'none',
         });
         return true;
       } catch (err: any) {

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 import {
   Select,
   SelectContent,
@@ -9,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Moon, Sun, LogOut, Upload, Lock, EyeOff } from 'lucide-react';
+import { Moon, Sun, LogOut, Upload, Lock, EyeOff, Flame } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useGymStore } from '@/store/useGymStore';
 import { useAuth } from '@/auth/AuthContext';
@@ -51,6 +53,156 @@ function BulkButtons({ onSelectAll, onDeselectAll }: { onSelectAll: () => void; 
         {t('preferences.deselectAll')}
       </Button>
     </div>
+  );
+}
+
+const CALORIE_LIMITS = {
+  weight: { min: 20, max: 400 },
+  height: { min: 100, max: 250 },
+  age: { min: 10, max: 100 },
+};
+
+/** Parses a typed number ("72,5" is fine); NaN when empty or out of range. */
+function parseInRange(text: string, { min, max }: { min: number; max: number }, integer: boolean): number {
+  const value = Number(text.trim().replace(',', '.'));
+  if (!text.trim() || !Number.isFinite(value) || value < min || value > max) return NaN;
+  return integer ? Math.round(value) : Math.round(value * 10) / 10;
+}
+
+function CaloriesCard() {
+  const { settings, updateSettings } = useGymStore();
+  const { toast } = useToast();
+  const { t } = useTranslation();
+
+  const [weight, setWeight] = useState('');
+  const [height, setHeight] = useState('');
+  const [age, setAge] = useState('');
+  const [sex, setSex] = useState<'male' | 'female' | 'none'>('none');
+  const [saving, setSaving] = useState(false);
+
+  // Keep the form in step with what is saved (initial load, discard, save).
+  useEffect(() => {
+    setWeight(settings.bodyWeightKg != null ? String(settings.bodyWeightKg) : '');
+    setHeight(settings.heightCm != null ? String(settings.heightCm) : '');
+    setAge(settings.ageYears != null ? String(settings.ageYears) : '');
+    setSex(settings.sex ?? 'none');
+  }, [settings.bodyWeightKg, settings.heightCm, settings.ageYears, settings.sex]);
+
+  const weightValue = parseInRange(weight, CALORIE_LIMITS.weight, false);
+  const heightValue = parseInRange(height, CALORIE_LIMITS.height, true);
+  const ageValue = parseInRange(age, CALORIE_LIMITS.age, true);
+  const valid = !isNaN(weightValue) && !isNaN(heightValue) && !isNaN(ageValue);
+  const dirty =
+    weightValue !== settings.bodyWeightKg ||
+    heightValue !== settings.heightCm ||
+    ageValue !== settings.ageYears ||
+    sex !== (settings.sex ?? 'none');
+  const complete = !!settings.bodyWeightKg && !!settings.heightCm && !!settings.ageYears;
+
+  const handleToggle = async (enabled: boolean) => {
+    const ok = await updateSettings({ caloriesEnabled: enabled });
+    if (!ok) {
+      toast({ title: t('calories.saveFailed'), variant: 'destructive' });
+      void useGymStore.getState().fetchProfile();
+    }
+  };
+
+  const handleSave = async () => {
+    if (!valid) return;
+    setSaving(true);
+    const ok = await updateSettings({
+      bodyWeightKg: weightValue,
+      heightCm: heightValue,
+      ageYears: ageValue,
+      sex: sex === 'none' ? null : sex,
+    });
+    setSaving(false);
+    toast(ok ? { title: t('calories.saved') } : { title: t('calories.saveFailed'), variant: 'destructive' });
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Flame className="h-5 w-5" />
+          {t('calories.title')}
+        </CardTitle>
+        <CardDescription>{t('calories.desc')}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex items-center justify-between gap-4">
+          <Label htmlFor="calories-enabled" className="text-base leading-snug">
+            {t('calories.enable')}
+          </Label>
+          <Switch
+            id="calories-enabled"
+            checked={settings.caloriesEnabled}
+            onCheckedChange={handleToggle}
+          />
+        </div>
+
+        {settings.caloriesEnabled && (
+          <div className="space-y-4 border-t pt-4">
+            {!complete && (
+              <p className="rounded-lg bg-muted/50 p-3 text-sm">{t('calories.fillIn')}</p>
+            )}
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor="cal-weight">{t('calories.weight')}</Label>
+                <Input
+                  id="cal-weight"
+                  inputMode="decimal"
+                  value={weight}
+                  onChange={(e) => setWeight(e.target.value)}
+                  aria-invalid={!!weight && isNaN(weightValue)}
+                />
+              </div>
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor="cal-height">{t('calories.height')}</Label>
+                <Input
+                  id="cal-height"
+                  inputMode="numeric"
+                  value={height}
+                  onChange={(e) => setHeight(e.target.value)}
+                  aria-invalid={!!height && isNaN(heightValue)}
+                />
+              </div>
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor="cal-age">{t('calories.age')}</Label>
+                <Input
+                  id="cal-age"
+                  inputMode="numeric"
+                  value={age}
+                  onChange={(e) => setAge(e.target.value)}
+                  aria-invalid={!!age && isNaN(ageValue)}
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="cal-sex">{t('calories.sex')}</Label>
+              <Select value={sex} onValueChange={(value: 'male' | 'female' | 'none') => setSex(value)}>
+                <SelectTrigger id="cal-sex" className="w-full sm:w-64">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">{t('calories.sexNone')}</SelectItem>
+                  <SelectItem value="female">{t('calories.sexFemale')}</SelectItem>
+                  <SelectItem value="male">{t('calories.sexMale')}</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">{t('calories.sexHint')}</p>
+            </div>
+            {(weight || height || age) && !valid && (
+              <p className="text-sm text-destructive">{t('calories.invalid')}</p>
+            )}
+            <Button onClick={handleSave} disabled={!valid || !dirty || saving} className="h-11 w-full sm:w-auto">
+              {t('calories.save')}
+            </Button>
+            <p className="text-xs text-muted-foreground">{t('calories.disclaimer')}</p>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -370,7 +522,7 @@ export function SettingsPage() {
                 updateSettings({ weightUnit: value })
               }
             >
-              <SelectTrigger className="w-32">
+              <SelectTrigger className="w-full sm:w-48">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -402,6 +554,8 @@ export function SettingsPage() {
           </div>
         </CardContent>
       </Card>
+
+      <CaloriesCard />
 
       <PreferencesCard />
 
