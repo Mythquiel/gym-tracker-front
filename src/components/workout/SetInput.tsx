@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Trash2 } from 'lucide-react';
 import { Set } from '@/types';
 import { useTranslation } from '@/i18n/useTranslation';
+import { flushPendingSets } from '@/store/useGymStore';
 
 interface SetInputProps {
   set: Set;
@@ -13,6 +14,11 @@ interface SetInputProps {
   showDuration?: boolean;
   onUpdate: (updates: Partial<Set>) => void;
   onDelete: () => void;
+}
+
+function sameNumber(text: string, value: number | undefined): boolean {
+  if (value === undefined) return text.trim() === '' || isNaN(parseFloat(text));
+  return parseFloat(text) === value;
 }
 
 export function SetInput({
@@ -30,32 +36,40 @@ export function SetInput({
   const [localReps, setLocalReps] = useState(set.reps?.toString() ?? '');
   const [localDuration, setLocalDuration] = useState(set.duration?.toString() ?? '');
 
+  // Follow the store only when it holds a different number than what is typed ("5." must stay "5.").
   useEffect(() => {
-    setLocalWeight(set.weight?.toString() ?? '');
+    setLocalWeight((prev) => (sameNumber(prev, set.weight) ? prev : set.weight?.toString() ?? ''));
   }, [set.weight]);
 
   useEffect(() => {
-    setLocalReps(set.reps?.toString() ?? '');
+    setLocalReps((prev) => (sameNumber(prev, set.reps) ? prev : set.reps?.toString() ?? ''));
   }, [set.reps]);
 
   useEffect(() => {
-    setLocalDuration(set.duration?.toString() ?? '');
+    setLocalDuration((prev) => (sameNumber(prev, set.duration) ? prev : set.duration?.toString() ?? ''));
   }, [set.duration]);
 
-  const handleWeightBlur = () => {
-    const parsed = parseFloat(localWeight);
+  // Every keystroke goes to the store at once, so adding a set (or finishing) always sees the latest value
+  // even on iOS, where tapping a button does not blur the focused field.
+  const handleWeightChange = (value: string) => {
+    setLocalWeight(value);
+    const parsed = parseFloat(value);
     onUpdate({ weight: isNaN(parsed) ? undefined : parsed });
   };
 
-  const handleRepsBlur = () => {
-    const parsed = parseInt(localReps);
+  const handleRepsChange = (value: string) => {
+    setLocalReps(value);
+    const parsed = parseInt(value);
     onUpdate({ reps: isNaN(parsed) ? undefined : parsed });
   };
 
-  const handleDurationBlur = () => {
-    const parsed = parseInt(localDuration);
+  const handleDurationChange = (value: string) => {
+    setLocalDuration(value);
+    const parsed = parseInt(value);
     onUpdate({ duration: isNaN(parsed) ? undefined : parsed });
   };
+
+  const commit = () => { void flushPendingSets(); };
 
   return (
     <div className="flex items-center gap-2 p-2 sm:gap-3 sm:p-3 rounded-lg border bg-card">
@@ -71,8 +85,8 @@ export function SetInput({
             step="0.5"
             placeholder="0"
             value={localWeight}
-            onChange={(e) => setLocalWeight(e.target.value)}
-            onBlur={handleWeightBlur}
+            onChange={(e) => handleWeightChange(e.target.value)}
+            onBlur={commit}
             className="px-1 text-center text-lg font-bold h-12"
           />
         </div>
@@ -87,8 +101,8 @@ export function SetInput({
             aria-label={t('setInput.reps')}
             placeholder="0"
             value={localReps}
-            onChange={(e) => setLocalReps(e.target.value)}
-            onBlur={handleRepsBlur}
+            onChange={(e) => handleRepsChange(e.target.value)}
+            onBlur={commit}
             className="px-1 text-center text-lg font-bold h-12"
           />
         </div>
@@ -103,8 +117,8 @@ export function SetInput({
             aria-label={t('setInput.seconds')}
             placeholder="0"
             value={localDuration}
-            onChange={(e) => setLocalDuration(e.target.value)}
-            onBlur={handleDurationBlur}
+            onChange={(e) => handleDurationChange(e.target.value)}
+            onBlur={commit}
             className="px-1 text-center text-lg font-bold h-12"
           />
         </div>

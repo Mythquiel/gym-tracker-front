@@ -114,6 +114,8 @@ export const translations = {
     'activeWorkout.clickPlus': 'Kliknij przycisk + na dole',
     'activeWorkout.cannotFinish': 'Nie można zakończyć treningu',
     'activeWorkout.doAtLeastOneSet': 'Wykonaj przynajmniej jedną serię',
+    'activeWorkout.finishFailed': 'Nie udało się zakończyć treningu. Sprawdź połączenie i spróbuj ponownie.',
+    'activeWorkout.actionFailed': 'Nie udało się wykonać operacji. Spróbuj ponownie.',
     'activeWorkout.congrats': 'Gratulacje!',
     'activeWorkout.workoutFinished': 'Trening został zakończony',
 
@@ -428,6 +430,8 @@ export const translations = {
     'activeWorkout.clickPlus': 'Click the + button below',
     'activeWorkout.cannotFinish': 'Cannot finish workout',
     'activeWorkout.doAtLeastOneSet': 'Complete at least one set',
+    'activeWorkout.finishFailed': 'Could not finish the workout. Check your connection and try again.',
+    'activeWorkout.actionFailed': 'That did not work. Please try again.',
     'activeWorkout.congrats': 'Congratulations!',
     'activeWorkout.workoutFinished': 'Workout has been completed',
 
