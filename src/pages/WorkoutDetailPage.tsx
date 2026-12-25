@@ -19,6 +19,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { CardioBadge } from '@/components/exercise/CardioBadge';
+import { translateMuscle } from '@/lib/translations';
 import { useTranslation } from '@/i18n/useTranslation';
 
 export function WorkoutDetailPage() {
@@ -180,9 +182,10 @@ export function WorkoutDetailPage() {
                     {workoutExercise.exercise.name}
                   </CardTitle>
                   <div className="flex flex-wrap gap-1 mt-2">
+                    <CardioBadge exercise={workoutExercise.exercise} className="text-xs" />
                     {workoutExercise.exercise.muscleGroups.map((muscle) => (
                       <Badge key={muscle} variant="secondary" className="text-xs">
-                        {muscle}
+                        {translateMuscle(muscle)}
                       </Badge>
                     ))}
                   </div>
