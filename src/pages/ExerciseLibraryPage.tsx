@@ -31,6 +31,8 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/i18n/useTranslation';
+import { isHiddenByPreferences } from '@/lib/exerciseFilters';
+import { CardioBadge } from '@/components/exercise/CardioBadge';
 import { TranslationKey } from '@/i18n/translations';
 
 const BODY_PART_KEYS: { value: string; key: TranslationKey }[] = [
@@ -116,19 +118,7 @@ export function ExerciseLibraryPage() {
 
   const filteredExercises = useMemo(() => {
     return exercises.filter((exercise) => {
-      // Hide exercises based on user preferences
-      if (hiddenBodyParts.length > 0 && exercise.bodyPart && hiddenBodyParts.includes(exercise.bodyPart)) return false;
-      if (hiddenBodyParts.includes('cardio') && exercise.category === 'cardio') return false;
-      if (hiddenEquipment.length > 0) {
-        const eq = exercise.equipment || [];
-        const isHidden = hiddenEquipment.some(hv => {
-          const group = EQUIPMENT_FILTER_GROUPS.find(g => g.value === hv);
-          if (!group) return false;
-          if (hv === 'none') return eq.length === 0 || eq.every(e => e === 'none');
-          return eq.length > 0 && eq.every(e => group.keys.includes(e));
-        });
-        if (isHidden) return false;
-      }
+      if (isHiddenByPreferences(exercise, hiddenBodyParts, hiddenEquipment)) return false;
 
       const searchLower = search.toLowerCase();
       const matchesSearch = !search
@@ -328,6 +318,7 @@ export function ExerciseLibraryPage() {
               <div className="flex-1 min-w-0">
                 <h3 className="font-medium text-sm leading-tight line-clamp-2">{lang === 'en' && exercise.nameEn ? exercise.nameEn : exercise.name}</h3>
                 <div className="flex flex-wrap gap-1 mt-1.5">
+                  <CardioBadge exercise={exercise} className="text-[10px] px-1.5 py-0" />
                   {exercise.muscleGroups.slice(0, 2).map((muscle) => (
                     <Badge key={muscle} variant="secondary" className="text-[10px] px-1.5 py-0">
                       {translateMuscle(muscle)}
