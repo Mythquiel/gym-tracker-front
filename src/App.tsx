@@ -9,6 +9,7 @@ import { ProgressPage } from './pages/ProgressPage'
 import { ExerciseLibraryPage } from './pages/ExerciseLibraryPage'
 import { ExerciseDetailPage } from './pages/ExerciseDetailPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { AdminPage } from './pages/AdminPage'
 import { LoginPage } from './pages/LoginPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
@@ -28,6 +29,17 @@ function ProtectedRoute() {
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+
+  return <Outlet />;
+}
+
+// Nested inside ProtectedRoute, so the user is already known here. The API enforces the same rule server-side.
+function AdminRoute() {
+  const { user } = useAuth();
+
+  if (!user?.isAdmin) {
+    return <Navigate to="/dashboard" replace />;
   }
 
   return <Outlet />;
@@ -78,6 +90,9 @@ function App() {
               <Route path="exercises" element={<ExerciseLibraryPage />} />
               <Route path="exercises/:id" element={<ExerciseDetailPage />} />
               <Route path="settings" element={<SettingsPage />} />
+              <Route element={<AdminRoute />}>
+                <Route path="admin" element={<AdminPage />} />
+              </Route>
             </Route>
           </Route>
         </Routes>

@@ -14,6 +14,7 @@ This is the **frontend**. The API lives in the [`gym-progress-back`](https://git
 - **Exercise library** — built-in and custom exercises, exercise details
 - **Progress** — weight and volume charts, estimated 1RM
 - **Accounts** — invite-code registration, login, password reset by e-mail
+- **Admin panel** (admins only) — generate invite codes, optionally e-mail them, see which are used and by whom
 - **Settings** — units (kg/lbs), theme, default rest time, language (PL/EN)
 - **PWA** — home-screen icon, full-screen mode, iOS splash screens
 
