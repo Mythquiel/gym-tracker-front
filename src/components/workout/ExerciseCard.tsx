@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
 import { WorkoutExercise, Set } from '@/types';
 import { SetInput } from './SetInput';
+import { CardioBadge } from '@/components/exercise/CardioBadge';
 import { useTranslation } from '@/i18n/useTranslation';
 import { useGymStore } from '@/store/useGymStore';
 import { translateMuscle } from '@/lib/translations';
@@ -98,6 +99,7 @@ export function ExerciseCard({
                       {exercise.name}
                     </CardTitle>
                     <div className="mt-2 flex flex-wrap gap-1">
+                      <CardioBadge exercise={exercise} className="text-xs" />
                       {exercise.muscleGroups.map((muscle) => (
                         <Badge key={muscle} variant="secondary" className="text-xs">
                           {translateMuscle(muscle)}

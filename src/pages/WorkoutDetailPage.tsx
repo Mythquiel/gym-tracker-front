@@ -6,7 +6,6 @@ import { Separator } from '@/components/ui/separator';
 import { ArrowLeft, Calendar, Clock, Pencil, Trash2 } from 'lucide-react';
 import { useGymStore } from '@/store/useGymStore';
 import { formatDate, formatDuration, formatTime, formatWeight } from '@/lib/utils';
-import { calculateWorkoutVolume } from '@/lib/calculations';
 import { bodyDataFromSettings, estimateWorkoutCalories } from '@/lib/calories';
 import {
   AlertDialog,
@@ -19,6 +18,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { CardioBadge } from '@/components/exercise/CardioBadge';
+import { translateMuscle } from '@/lib/translations';
 import { useTranslation } from '@/i18n/useTranslation';
 
 export function WorkoutDetailPage() {
@@ -39,14 +40,16 @@ export function WorkoutDetailPage() {
     );
   }
 
-  const totalVolume = calculateWorkoutVolume(workout);
   const completedSets = workout.exercises.reduce(
     (total, ex) => total + ex.sets.filter((s) => s.completed).length,
     0
   );
 
   const body = bodyDataFromSettings(settings);
-  const kcal = workout.completed && body ? estimateWorkoutCalories(workout, body) : null;
+  const showCalories = workout.completed && body !== null;
+  const kcal = showCalories ? estimateWorkoutCalories(workout, body) : null;
+  // A very short workout rounds down to 0; say so instead of hiding the figure.
+  const kcalText = kcal === null ? '—' : kcal === 0 ? '< 5 kcal' : t('calories.approx', { kcal });
 
   const handleDelete = async () => {
     await deleteWorkout(workout.id);
@@ -127,7 +130,7 @@ export function WorkoutDetailPage() {
 
           <Separator className="my-4" />
 
-          <div className={`grid gap-2 text-center sm:gap-4 ${kcal !== null ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
+          <div className={`grid gap-2 text-center sm:gap-4 ${showCalories ? 'grid-cols-3' : 'grid-cols-2'}`}>
             <div>
               <div className="text-xl sm:text-2xl font-bold">{workout.exercises.length}</div>
               <div className="text-sm text-muted-foreground">{t('workoutDetail.exercises')}</div>
@@ -136,17 +139,9 @@ export function WorkoutDetailPage() {
               <div className="text-xl sm:text-2xl font-bold">{completedSets}</div>
               <div className="text-sm text-muted-foreground">{t('workoutDetail.sets')}</div>
             </div>
-            <div>
-              <div className="text-xl sm:text-2xl font-bold">
-                {totalVolume.toFixed(0)}
-              </div>
-              <div className="text-sm text-muted-foreground">
-                {t('workoutDetail.volume')} ({settings.weightUnit})
-              </div>
-            </div>
-            {kcal !== null && (
+            {showCalories && (
               <div>
-                <div className="text-xl sm:text-2xl font-bold">{t('calories.approx', { kcal })}</div>
+                <div className="text-xl sm:text-2xl font-bold">{kcalText}</div>
                 <div className="text-sm text-muted-foreground">{t('calories.label')}</div>
               </div>
             )}
@@ -180,9 +175,10 @@ export function WorkoutDetailPage() {
                     {workoutExercise.exercise.name}
                   </CardTitle>
                   <div className="flex flex-wrap gap-1 mt-2">
+                    <CardioBadge exercise={workoutExercise.exercise} className="text-xs" />
                     {workoutExercise.exercise.muscleGroups.map((muscle) => (
                       <Badge key={muscle} variant="secondary" className="text-xs">
-                        {muscle}
+                        {translateMuscle(muscle)}
                       </Badge>
                     ))}
                   </div>

@@ -12,6 +12,7 @@ import {
   translateBodyPart,
   translateCategory,
 } from '@/lib/translations';
+import { CardioBadge } from '@/components/exercise/CardioBadge';
 import { useTranslation } from '@/i18n/useTranslation';
 
 function ExerciseAnimation({ imageUrl, imageUrlPeak, t }: { imageUrl?: string; imageUrlPeak?: string; t: (key: any) => string }) {
@@ -134,9 +135,10 @@ export function ExerciseDetailPage() {
               <Target className="h-5 w-5 text-muted-foreground flex-shrink-0" />
               <div>
                 <p className="text-sm text-muted-foreground">{t('exerciseDetail.bodyPart')}</p>
-                <Badge variant="secondary" className="mt-1">
-                  {translateBodyPart(exercise.bodyPart)}
-                </Badge>
+                <div className="mt-1 flex flex-wrap gap-1">
+                  <CardioBadge exercise={exercise} />
+                  <Badge variant="secondary">{translateBodyPart(exercise.bodyPart)}</Badge>
+                </div>
               </div>
             </div>
           )}

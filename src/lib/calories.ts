@@ -54,7 +54,7 @@ export function cardioMet(durationSeconds: number, distanceMeters?: number): num
   return Math.min(met, CARDIO_MET_CAP);
 }
 
-/** Estimated net kcal for the workout, or null when there is nothing to base a positive figure on. */
+/** Estimated net kcal (0 for a very short workout), or null when no set was completed. */
 export function estimateWorkoutCalories(workout: Workout, body: BodyData): number | null {
   const resting = restingKcalPerHour(body);
   const netPerHour = (met: number) => Math.max(0, met * body.weightKg - resting);
@@ -91,8 +91,7 @@ export function estimateWorkoutCalories(workout: Workout, body: BodyData): numbe
   );
   const strengthKcal = netPerHour(STRENGTH_MET) * (strengthSeconds / 3600);
 
-  const kcal = Math.floor((strengthKcal + cardioKcal) / 5) * 5;
-  return kcal > 0 ? kcal : null;
+  return Math.floor((strengthKcal + cardioKcal) / 5) * 5;
 }
 
 /** Body data from the settings, or null if calories are off or something is still missing. */
