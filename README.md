@@ -1,29 +1,36 @@
 # Gymmetry — Log · Track · Progress
 
-Osobisty dziennik treningów siłowych w formie PWA, który na iPhonie instaluje się jak zwykła aplikacja.
-Serie, powtórzenia, obciążenia, rekordy i wykresy progresu.
+🇬🇧 English · [🇵🇱 Polski](README.pl.md)
 
-- Instalacja na telefonie i deploy: [`Instructions.md`](Instructions.md)
-- Backend (Spring Boot + PostgreSQL): osobne repo `gym-progress-back`
+A personal strength-training log built as a PWA that installs on your iPhone like a native app.
+Track sets, reps and weights, see personal records and progress charts.
 
-## Funkcje
+This is the **frontend**. The API lives in the [`gym-progress-back`](https://github.com/Mythquiel/gym-progress-back) repository.
 
-- **Dashboard** — statystyki, ostatnie treningi, aktywność tygodniowa, rekordy osobiste
-- **Aktywny trening** — timer, logowanie serii (ciężar × powtórzenia), czas odpoczynku
-- **Biblioteka ćwiczeń** — ćwiczenia domyślne i własne, szczegóły ćwiczenia
-- **Postępy** — wykresy ciężaru i objętości, szacowane 1RM
-- **Konta** — rejestracja z kodem zaproszenia, logowanie, reset hasła mailem
-- **Ustawienia** — jednostki (kg/lbs), motyw, czas odpoczynku, język (PL/EN)
-- **PWA** — ikona na ekranie głównym, pełny ekran, ekran startowy iOS
+## Features
 
-## Stack
+- **Dashboard** — stats, recent workouts, weekly activity, personal records
+- **Active workout** — timer, set logging (weight × reps), rest timer
+- **Exercise library** — built-in and custom exercises, exercise details
+- **Progress** — weight and volume charts, estimated 1RM
+- **Accounts** — invite-code registration, login, password reset by e-mail
+- **Settings** — units (kg/lbs), theme, default rest time, language (PL/EN)
+- **PWA** — home-screen icon, full-screen mode, iOS splash screens
+
+## Tech stack
 
 React 18 · TypeScript · Vite 5 · Tailwind CSS · shadcn/ui (Radix) · Zustand · React Router 6 ·
 Recharts · Axios · vite-plugin-pwa
 
-## Uruchomienie lokalne
+## Architecture
 
-Wymaga działającego backendu (domyślnie `http://localhost:8080`, patrz README w `gym-progress-back`).
+```
+iPhone (PWA) → Vercel (this repo) → Fly.io (Spring Boot API) → Supabase (PostgreSQL)
+```
+
+## Getting started
+
+Requirements: Node.js 20+ and a running backend (default `http://localhost:8080`, see the backend README).
 
 ```bash
 npm install
@@ -31,34 +38,86 @@ cp .env.example .env     # VITE_API_URL=http://localhost:8080
 npm run dev              # http://localhost:5173
 ```
 
-| Skrypt | Opis |
+### Scripts
+
+| Script | Description |
 |---|---|
-| `npm run dev` | serwer deweloperski |
-| `npm run build` | generuje ikony PNG i buduje aplikację do `dist/` |
-| `npm run icons` | tylko generowanie ikon i ekranów startowych z `public/icon.svg` |
-| `npm run preview` | podgląd buildu |
+| `npm run dev` | development server |
+| `npm run build` | generates PNG icons, type-checks and builds to `dist/` |
+| `npm run icons` | only regenerates icons and splash screens from `public/icon.svg` |
+| `npm run preview` | serves the production build locally |
 | `npm run lint` | ESLint |
 
-## Ikony
+### Configuration
 
-Jedynym źródłem jest `public/icon.svg`. Ikony PNG (`icon-192`, `icon-512`, `apple-touch-icon`)
-i ekrany startowe iOS (`splash-*.png`) generuje `scripts/generate-icons.mjs` przy każdym buildzie,
-bo iOS nie obsługuje SVG jako ikony ekranu głównego. Nie ma ich w repo.
-Lista rozmiarów splashy jest w skrypcie i w `index.html` (`apple-touch-startup-image`); zmieniaj ją w obu miejscach.
+| Variable | Description |
+|---|---|
+| `VITE_API_URL` | Base URL of the API, without a trailing slash. **Baked in at build time**, so change it and redeploy. |
 
-## Struktura
+## Install on iPhone
+
+Gymmetry runs as a home-screen app: its own icon, full screen without the Safari bar, a splash screen.
+No App Store or Apple Developer account needed.
+
+1. Open the app URL in **Safari**. Chrome and other browsers can't add PWAs to the home screen on iOS.
+2. Tap **Share** (the square with an arrow) in the bottom bar.
+3. Choose **Add to Home Screen**.
+4. Keep the name "Gymmetry" and tap **Add**.
+5. Launch the app **from the icon**, not from Safari, and sign in.
+
+Good to know:
+
+- Your data lives on the server, so you see the same workouts on every device. Without a connection the
+  app opens, but you can't load or save workouts.
+- The installed app has its own session, separate from Safari. Sign in once inside it.
+- Updates download automatically. Fully close the app (app switcher) and reopen it to get the new version.
+- Open password-reset links in Safari, then sign in from the home-screen app.
+- iOS PWAs have no access to Apple Health (HealthKit).
+
+Troubleshooting:
+
+| Problem | Fix |
+|---|---|
+| No "Add to Home Screen" option | Use regular Safari (not Chrome, not a private tab) |
+| Icon is a letter or a screenshot | Remove the shortcut, reload the page in Safari and add it again |
+| Registration or login fails with a generic error | You may have a stale cached version. Delete the app, clear *Settings → Safari → Advanced → Website Data* for the site and add it again |
+| White screen on launch | Close the app in the app switcher and reopen; if it persists, remove and re-add it |
+
+## Icons
+
+`public/icon.svg` is the single source. The PNG icons (`icon-192`, `icon-512`, `apple-touch-icon`) and the iOS
+splash screens (`splash-*.png`) are generated by `scripts/generate-icons.mjs` on every build, because iOS does not
+accept SVG home-screen icons. They are not committed. The list of splash sizes lives in the script and in
+`index.html` (`apple-touch-startup-image`); change both together. After changing the icon, remove the app from the
+home screen and add it again, since iOS caches it.
+
+## Deployment
+
+The frontend is deployed by **Vercel**, automatically on every merge to `main`. `vercel.json` provides the SPA
+rewrite (so `/workouts` and `/reset-password` don't 404) and cache headers.
+
+First deployment:
+
+1. Import this repository in Vercel (**Add New → Project**). The Vite defaults are fine.
+2. Add the environment variable `VITE_API_URL` = the public API URL (e.g. `https://<your-api>.fly.dev`).
+3. Deploy. After any later change of `VITE_API_URL`, redeploy.
+4. Make sure the backend's `CORS_ALLOWED_ORIGINS` and `FRONTEND_URL` match the Vercel URL exactly (no trailing `/`).
+
+The backend (migrations and Fly.io deploy) is automated by GitHub Actions in the backend repository.
+
+## Project structure
 
 ```
 src/
-├── api/          # klient Axios (JWT + odświeżanie tokenu), serwisy auth i treningów
+├── api/          # Axios client (JWT + token refresh), auth and workout services
 ├── auth/         # AuthContext
 ├── components/   # ui (shadcn), layout, dashboard, workout, exercise, auth
-├── pages/        # strony aplikacji
+├── pages/        # app pages
 ├── store/        # Zustand
-├── i18n/         # tłumaczenia PL/EN
+├── i18n/         # PL/EN translations
 └── lib/, hooks/, types/, data/
-public/           # icon.svg + pliki statyczne
+public/           # icon.svg and static files
 scripts/          # generate-icons.mjs
-vercel.json       # rewrite SPA + nagłówki cache
-vite.config.ts    # konfiguracja PWA i manifest
+vercel.json       # SPA rewrite and cache headers
+vite.config.ts    # PWA configuration and manifest
 ```
