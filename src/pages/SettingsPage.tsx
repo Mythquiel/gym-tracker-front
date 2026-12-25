@@ -522,7 +522,7 @@ export function SettingsPage() {
                 updateSettings({ weightUnit: value })
               }
             >
-              <SelectTrigger className="w-32">
+              <SelectTrigger className="w-full sm:w-48">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
