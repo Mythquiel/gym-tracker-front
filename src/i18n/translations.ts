@@ -194,6 +194,10 @@ export const translations = {
     'setInput.weightLbs': 'Ciężar (lbs)',
     'setInput.reps': 'Powtórzenia',
     'setInput.seconds': 'Sekundy',
+    'setInput.hoursShort': 'godz.',
+    'setInput.minutesShort': 'min',
+    'setInput.secondsShort': 'sek.',
+    'setInput.duration': 'Czas',
 
     // Exercise Card
     'exerciseCard.addFirstSet': 'Dodaj pierwszą serię',
@@ -557,6 +561,10 @@ export const translations = {
     'setInput.weightLbs': 'Weight (lbs)',
     'setInput.reps': 'Reps',
     'setInput.seconds': 'Seconds',
+    'setInput.hoursShort': 'hr',
+    'setInput.minutesShort': 'min',
+    'setInput.secondsShort': 'sec',
+    'setInput.duration': 'Time',
 
     // Exercise Card
     'exerciseCard.addFirstSet': 'Add first set',
