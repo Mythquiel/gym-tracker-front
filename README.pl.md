@@ -14,6 +14,7 @@ To jest **frontend**. API jest w repozytorium [`gym-progress-back`](https://gith
 - **Biblioteka ćwiczeń** — ćwiczenia wbudowane i własne, szczegóły ćwiczenia
 - **Postępy** — wykresy ciężaru i objętości, szacowane 1RM
 - **Konta** — rejestracja z kodem zaproszenia, logowanie, reset hasła mailem
+- **Panel admina** (tylko dla adminów) — generowanie kodów zaproszeń, opcjonalna wysyłka mailem, podgląd, które są wykorzystane i przez kogo
 - **Ustawienia** — jednostki (kg/lbs), motyw, domyślny czas odpoczynku, język (PL/EN)
 - **PWA** — ikona na ekranie głównym, pełny ekran, ekrany startowe iOS
 

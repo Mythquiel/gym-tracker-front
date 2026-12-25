@@ -5,6 +5,7 @@ import {
   TrendingUp,
   Library,
   Settings,
+  ShieldCheck,
   Menu
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -13,6 +14,13 @@ import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useState } from 'react';
 import { useTranslation } from '@/i18n/useTranslation';
 import { TranslationKey } from '@/i18n/translations';
+import { useAuth } from '@/auth/AuthContext';
+
+const adminNavigation: { nameKey: TranslationKey; href: string; icon: typeof Home } = {
+  nameKey: 'nav.admin',
+  href: '/admin',
+  icon: ShieldCheck,
+};
 
 const navigation: { nameKey: TranslationKey; href: string; icon: typeof Home }[] = [
   { nameKey: 'nav.dashboard', href: '/dashboard', icon: Home },
@@ -24,6 +32,8 @@ const navigation: { nameKey: TranslationKey; href: string; icon: typeof Home }[]
 
 function SidebarContent() {
   const { t } = useTranslation();
+  const { user } = useAuth();
+  const items = user?.isAdmin ? [...navigation, adminNavigation] : navigation;
 
   return (
     <div className="flex flex-col h-full">
@@ -36,7 +46,7 @@ function SidebarContent() {
       </div>
 
       <nav className="flex-1 px-3 py-4 space-y-2">
-        {navigation.map((item) => {
+        {items.map((item) => {
           const Icon = item.icon;
           return (
             <NavLink

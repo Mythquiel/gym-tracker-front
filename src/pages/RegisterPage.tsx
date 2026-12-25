@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -8,11 +8,13 @@ import { useAuth } from '@/auth/AuthContext';
 import { useTranslation } from '@/i18n/useTranslation';
 
 export function RegisterPage() {
+  const [searchParams] = useSearchParams();
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [inviteCode, setInviteCode] = useState('');
+  // Invitation e-mails link to /register?invite=CODE, so the code is already filled in.
+  const [inviteCode, setInviteCode] = useState(searchParams.get('invite') ?? '');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const { register } = useAuth();

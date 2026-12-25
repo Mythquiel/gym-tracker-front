@@ -15,6 +15,7 @@ export interface AuthResponse {
     username: string;
     email: string;
     displayName: string;
+    isAdmin: boolean;
   };
 }
 
