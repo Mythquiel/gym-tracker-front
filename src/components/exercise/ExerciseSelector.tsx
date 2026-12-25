@@ -116,12 +116,13 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
         <DialogTrigger asChild>
           {trigger || defaultTrigger}
         </DialogTrigger>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
+        <DialogContent className="flex max-w-2xl flex-col gap-3 overflow-hidden">
+          <DialogHeader className="shrink-0">
             <DialogTitle>{t('exerciseSelector.title')}</DialogTitle>
           </DialogHeader>
 
-          <div className="space-y-4">
+          {/* One bounded scroll area (flex + min-h-0): on iOS this scrolls the list instead of the page behind it. */}
+          <div className="-mx-1 min-h-0 flex-1 touch-pan-y space-y-4 overflow-y-auto overscroll-contain px-1 [-webkit-overflow-scrolling:touch]">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input

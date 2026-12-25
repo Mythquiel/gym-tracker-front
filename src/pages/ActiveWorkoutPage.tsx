@@ -1,10 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Check, Clock, Pause, Play } from 'lucide-react';
-import { useGymStore } from '@/store/useGymStore';
+import { useGymStore, flushPendingSets } from '@/store/useGymStore';
 import { useTimer } from '@/hooks/useTimer';
 import { ExerciseCard } from '@/components/workout/ExerciseCard';
 import { ExerciseSelector } from '@/components/exercise/ExerciseSelector';
@@ -21,11 +21,30 @@ export function ActiveWorkoutPage() {
   const workout = id ? getWorkout(id) : null;
   const { seconds, isRunning, start, pause } = useTimer();
 
+  const [finishing, setFinishing] = useState(false);
+
+  // Start once per workout. Depending on the whole workout object would restart a paused timer
+  // on every edit, because every typed digit replaces it in the store.
+  const workoutId = workout?.id;
   useEffect(() => {
-    if (workout && !workout.completed) {
+    if (workoutId && !workout?.completed) {
       start();
     }
-  }, [workout]);
+  }, [workoutId]);
+
+  // Do not lose a value typed just before leaving the page.
+  useEffect(() => () => { void flushPendingSets(); }, []);
+
+  const attempt = async (action: () => Promise<void>) => {
+    try {
+      await action();
+    } catch {
+      toast({
+        title: t('activeWorkout.actionFailed'),
+        variant: 'destructive',
+      });
+    }
+  };
 
   if (!workout) {
     return (
@@ -50,10 +69,24 @@ export function ActiveWorkoutPage() {
       return;
     }
 
-    await updateWorkout(workout.id, {
-      completed: true,
-      duration: seconds,
-    });
+    if (finishing) return;
+    setFinishing(true);
+    try {
+      // Values typed in a field that is still focused must reach the server before the workout closes.
+      await flushPendingSets();
+      await updateWorkout(workout.id, {
+        completed: true,
+        duration: seconds,
+      });
+    } catch {
+      toast({
+        title: t('activeWorkout.cannotFinish'),
+        description: t('activeWorkout.finishFailed'),
+        variant: 'destructive',
+      });
+      setFinishing(false);
+      return;
+    }
 
     toast({
       title: t('activeWorkout.congrats'),
@@ -100,7 +133,7 @@ export function ActiveWorkoutPage() {
                     <Play className="h-5 w-5" />
                   )}
                 </Button>
-                <Button onClick={handleFinishWorkout} size="lg" className="hidden sm:flex">
+                <Button onClick={handleFinishWorkout} disabled={finishing} size="lg" className="hidden sm:flex">
                   <Check className="h-5 w-5 mr-2" />
                   {t('activeWorkout.finish')}
                 </Button>
@@ -108,7 +141,7 @@ export function ActiveWorkoutPage() {
             </div>
 
             {/* Mobile finish button */}
-            <Button onClick={handleFinishWorkout} size="lg" className="sm:hidden h-12 w-full">
+            <Button onClick={handleFinishWorkout} disabled={finishing} size="lg" className="sm:hidden h-12 w-full">
               <Check className="h-5 w-5 mr-2" />
               {t('activeWorkout.finishWorkout')}
             </Button>
@@ -135,10 +168,10 @@ export function ActiveWorkoutPage() {
             <ExerciseCard
               key={workoutExercise.id}
               workoutExercise={workoutExercise}
-              onAddSet={() => addSetToWorkoutExercise(workout.id, workoutExercise.id)}
+              onAddSet={() => attempt(() => addSetToWorkoutExercise(workout.id, workoutExercise.id))}
               onUpdateSet={(setId, updates) => updateSet(workout.id, workoutExercise.id, setId, updates)}
-              onDeleteSet={(setId) => deleteSet(workout.id, workoutExercise.id, setId)}
-              onRemove={() => removeExerciseFromWorkout(workout.id, workoutExercise.id)}
+              onDeleteSet={(setId) => attempt(() => deleteSet(workout.id, workoutExercise.id, setId))}
+              onRemove={() => attempt(() => removeExerciseFromWorkout(workout.id, workoutExercise.id))}
             />
           ))
         )}
@@ -147,7 +180,7 @@ export function ActiveWorkoutPage() {
       {/* Floating Add Exercise Button */}
       <div className="workout-add-button fixed z-30">
         <ExerciseSelector
-          onSelect={(exerciseId) => addExerciseToWorkout(workout.id, exerciseId)}
+          onSelect={(exerciseId) => attempt(() => addExerciseToWorkout(workout.id, exerciseId))}
           variant="fab"
         />
       </div>

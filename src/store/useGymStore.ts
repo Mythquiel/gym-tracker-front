@@ -38,11 +38,14 @@ interface GymState {
 
   // Workout Exercise operations
   addExerciseToWorkout: (workoutId: string, exerciseId: string) => Promise<void>;
+  /** Removes right away and puts the exercise back (and rethrows) if the server refuses. */
   removeExerciseFromWorkout: (workoutId: string, workoutExerciseId: string) => Promise<void>;
 
   // Set operations
   addSetToWorkoutExercise: (workoutId: string, workoutExerciseId: string) => Promise<void>;
-  updateSet: (workoutId: string, workoutExerciseId: string, setId: string, updates: Partial<Set>) => Promise<void>;
+  /** Applies the change locally at once and saves it to the server shortly after (see flushPendingSets). */
+  updateSet: (workoutId: string, workoutExerciseId: string, setId: string, updates: Partial<Set>) => void;
+  /** Removes right away and puts the set back (and rethrows) if the server refuses. */
   deleteSet: (workoutId: string, workoutExerciseId: string, setId: string) => Promise<void>;
 
   // Settings
@@ -58,6 +61,55 @@ interface GymState {
 
   // Migration
   migrateFromLocalStorage: () => Promise<{ workouts: number; sets: number; customExercises: number } | null>;
+}
+
+// Set edits are applied to the store on every keystroke (so "add set" always sees the latest value)
+// and written to the server after a short pause, merged per set.
+const SET_SAVE_DELAY_MS = 400;
+const pendingSetSaves = new Map<string, { updates: Partial<Set>; timer: ReturnType<typeof setTimeout> }>();
+
+async function saveSet(setId: string): Promise<void> {
+  const pending = pendingSetSaves.get(setId);
+  if (!pending) return;
+  clearTimeout(pending.timer);
+  pendingSetSaves.delete(setId);
+  try {
+    await workoutApi.updateSet(setId, pending.updates);
+  } catch (err: any) {
+    useGymStore.setState({ error: err?.message ?? 'Could not save set' });
+  }
+}
+
+function dropPendingSaves(setIds: string[]) {
+  for (const id of setIds) {
+    const pending = pendingSetSaves.get(id);
+    if (pending) {
+      clearTimeout(pending.timer);
+      pendingSetSaves.delete(id);
+    }
+  }
+}
+
+/** Writes every not-yet-saved set edit to the server now. Call before leaving the workout or finishing it. */
+export async function flushPendingSets(): Promise<void> {
+  await Promise.all([...pendingSetSaves.keys()].map(saveSet));
+}
+
+if (typeof document !== 'undefined') {
+  // iOS can suspend the PWA at any moment; push edits out as soon as it goes to the background.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') void flushPendingSets();
+  });
+  window.addEventListener('pagehide', () => { void flushPendingSets(); });
+}
+
+/** Value of the most recently filled-in set, so a new set starts from what was just entered. */
+function lastEntered<K extends 'reps' | 'weight' | 'duration' | 'distance'>(sets: Set[], key: K): Set[K] | undefined {
+  for (let i = sets.length - 1; i >= 0; i--) {
+    const value = sets[i][key];
+    if (value !== undefined && value !== null) return value;
+  }
+  return undefined;
 }
 
 const initialSettings: UserSettings = {
@@ -201,27 +253,45 @@ export const useGymStore = create<GymState>()(
     },
 
     removeExerciseFromWorkout: async (workoutId, workoutExerciseId) => {
-      await workoutApi.removeExercise(workoutId, workoutExerciseId);
+      const before = get().workouts.find((w) => w.id === workoutId);
+      const index = before?.exercises.findIndex((e) => e.id === workoutExerciseId) ?? -1;
+      if (!before || index < 0) return;
+      const removed = before.exercises[index];
+
+      dropPendingSaves(removed.sets.map((s) => s.id));
       set((state) => {
         const workout = state.workouts.find((w) => w.id === workoutId);
-        if (workout) {
-          workout.exercises = workout.exercises.filter((e) => e.id !== workoutExerciseId);
-          workout.updatedAt = new Date().toISOString();
-        }
+        if (workout) workout.exercises.splice(index, 1);
       });
+
+      try {
+        await workoutApi.removeExercise(workoutId, workoutExerciseId);
+        set((state) => {
+          const workout = state.workouts.find((w) => w.id === workoutId);
+          if (workout) workout.updatedAt = new Date().toISOString();
+        });
+      } catch (err) {
+        set((state) => {
+          const workout = state.workouts.find((w) => w.id === workoutId);
+          if (workout && !workout.exercises.some((e) => e.id === removed.id)) {
+            workout.exercises.splice(Math.min(index, workout.exercises.length), 0, removed);
+          }
+        });
+        throw err;
+      }
     },
 
     // Set operations
     addSetToWorkoutExercise: async (workoutId, workoutExerciseId) => {
       const workout = get().workouts.find((w) => w.id === workoutId);
       const exercise = workout?.exercises.find((e) => e.id === workoutExerciseId);
-      const lastSet = exercise?.sets[exercise.sets.length - 1];
+      const previous = exercise?.sets ?? [];
 
       const newSet = await workoutApi.addSet(workoutId, workoutExerciseId, {
-        reps: lastSet?.reps,
-        weight: lastSet?.weight,
-        duration: lastSet?.duration,
-        distance: lastSet?.distance,
+        reps: lastEntered(previous, 'reps'),
+        weight: lastEntered(previous, 'weight'),
+        duration: lastEntered(previous, 'duration'),
+        distance: lastEntered(previous, 'distance'),
         completed: true,
       });
 
@@ -237,36 +307,53 @@ export const useGymStore = create<GymState>()(
       });
     },
 
-    updateSet: async (_workoutId, _workoutExerciseId, setId, updates) => {
-      const updated = await workoutApi.updateSet(setId, updates);
+    updateSet: (_workoutId, _workoutExerciseId, setId, updates) => {
       set((state) => {
         for (const w of state.workouts) {
           for (const ex of w.exercises) {
-            const s = ex.sets.find((s) => s.id === setId);
-            if (s) {
-              Object.assign(s, updated);
+            const target = ex.sets.find((x) => x.id === setId);
+            if (target) {
+              Object.assign(target, updates);
               w.updatedAt = new Date().toISOString();
               return;
             }
           }
         }
+      });
+
+      const existing = pendingSetSaves.get(setId);
+      if (existing) clearTimeout(existing.timer);
+      pendingSetSaves.set(setId, {
+        updates: { ...existing?.updates, ...updates },
+        timer: setTimeout(() => { void saveSet(setId); }, SET_SAVE_DELAY_MS),
       });
     },
 
-    deleteSet: async (_workoutId, _workoutExerciseId, setId) => {
-      await workoutApi.deleteSet(setId);
+    deleteSet: async (workoutId, workoutExerciseId, setId) => {
+      const exercise = get().workouts
+        .find((w) => w.id === workoutId)
+        ?.exercises.find((e) => e.id === workoutExerciseId);
+      const index = exercise?.sets.findIndex((s) => s.id === setId) ?? -1;
+      if (!exercise || index < 0) return;
+      const removed = exercise.sets[index];
+
+      dropPendingSaves([setId]);
       set((state) => {
-        for (const w of state.workouts) {
-          for (const ex of w.exercises) {
-            const idx = ex.sets.findIndex((s) => s.id === setId);
-            if (idx >= 0) {
-              ex.sets.splice(idx, 1);
-              w.updatedAt = new Date().toISOString();
-              return;
-            }
-          }
-        }
+        const ex = state.workouts.find((w) => w.id === workoutId)?.exercises.find((e) => e.id === workoutExerciseId);
+        if (ex) ex.sets.splice(index, 1);
       });
+
+      try {
+        await workoutApi.deleteSet(setId);
+      } catch (err) {
+        set((state) => {
+          const ex = state.workouts.find((w) => w.id === workoutId)?.exercises.find((e) => e.id === workoutExerciseId);
+          if (ex && !ex.sets.some((x) => x.id === removed.id)) {
+            ex.sets.splice(Math.min(index, ex.sets.length), 0, removed);
+          }
+        });
+        throw err;
+      }
     },
 
     // Settings
