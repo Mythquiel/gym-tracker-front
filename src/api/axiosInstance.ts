@@ -15,6 +15,14 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+function redirectToLogin() {
+  // AuthProvider checks the saved session on startup, including recovery pages.
+  // Keep the reset link open even if that background session check fails.
+  if (!['/forgot-password', '/reset-password'].includes(window.location.pathname.replace(/\/$/, ''))) {
+    window.location.href = '/login';
+  }
+}
+
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -34,10 +42,10 @@ api.interceptors.response.use(
         } catch {
           localStorage.removeItem('accessToken');
           localStorage.removeItem('refreshToken');
-          window.location.href = '/login';
+          redirectToLogin();
         }
       } else {
-        window.location.href = '/login';
+        redirectToLogin();
       }
     }
 

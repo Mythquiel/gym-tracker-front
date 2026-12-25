@@ -11,6 +11,8 @@ import { ExerciseDetailPage } from './pages/ExerciseDetailPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { LoginPage } from './pages/LoginPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
+import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { AuthProvider, useAuth } from './auth/AuthContext'
 
 function ProtectedRoute() {
@@ -54,6 +56,9 @@ function App() {
     <Router>
       <AuthProvider>
         <Routes>
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+
           {/* Public routes */}
           <Route element={<PublicRoute />}>
             <Route path="/login" element={<LoginPage />} />

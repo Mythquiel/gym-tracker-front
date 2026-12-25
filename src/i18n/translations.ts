@@ -1,5 +1,23 @@
 export const translations = {
   pl: {
+    'auth.passwordTooLong': 'Hasło jest zbyt długie. Użyj krótszego hasła.',
+    'auth.forgotPassword': "Zapomniałam hasła",
+    'auth.forgotPasswordTitle': "Odzyskaj dostęp",
+    'auth.forgotPasswordDescription': "Podaj adres e-mail powiązany z kontem. Wyślemy Ci link do ustawienia nowego hasła.",
+    'auth.backToLogin': "Wróć do logowania",
+    'auth.sendResetLink': "Wyślij link do resetowania",
+    'auth.sendingResetLink': "Wysyłanie…",
+    'auth.resetEmailSent': "Jeśli istnieje konto z tym adresem e-mail, otrzymasz link do resetowania hasła.",
+    'auth.resetEmailHint': "Sprawdź też folder spam. Link jest ważny przez 15 minut. Jeśli wiadomość nie dotrze, spróbuj ponownie za minutę.",
+    'auth.recoveryError': "Nie udało się wykonać tej operacji. Spróbuj ponownie za chwilę.",
+    'auth.resetPasswordTitle': "Ustaw nowe hasło",
+    'auth.resetPasswordDescription': "Wpisz nowe hasło do swojego konta Gymmetry.",
+    'auth.resetPasswordRequirements': "Co najmniej 6 znaków.",
+    'auth.saveNewPassword': "Zapisz nowe hasło",
+    'auth.resetPasswordSuccess': "Hasło zostało zmienione. Zaloguj się nowym hasłem. Poprzednie sesje zostały wylogowane.",
+    'auth.invalidResetLink': "Ten link jest nieprawidłowy, wygasł lub został już użyty. Poproś o nowy link.",
+    'auth.requestNewResetLink': "Wyślij nowy link",
+
     // Nav / Layout
     'nav.dashboard': 'Dashboard',
     'nav.workouts': 'Treningi',
@@ -261,6 +279,24 @@ export const translations = {
   },
 
   en: {
+    'auth.passwordTooLong': 'This password is too long. Use a shorter password.',
+    'auth.forgotPassword': "Forgot password?",
+    'auth.forgotPasswordTitle': "Recover your account",
+    'auth.forgotPasswordDescription': "Enter the email address linked to your account. We will send you a password reset link.",
+    'auth.backToLogin': "Back to sign in",
+    'auth.sendResetLink': "Send reset link",
+    'auth.sendingResetLink': "Sending…",
+    'auth.resetEmailSent': "If an account exists with this email address, you will receive a password reset link.",
+    'auth.resetEmailHint': "Check your spam folder too. The link expires in 15 minutes. If the email does not arrive, try again in a minute.",
+    'auth.recoveryError': "We could not complete this request. Please try again shortly.",
+    'auth.resetPasswordTitle': "Set a new password",
+    'auth.resetPasswordDescription': "Enter a new password for your Gymmetry account.",
+    'auth.resetPasswordRequirements': "At least 6 characters.",
+    'auth.saveNewPassword': "Save new password",
+    'auth.resetPasswordSuccess': "Your password has been changed. Sign in with your new password. Previous sessions have been signed out.",
+    'auth.invalidResetLink': "This link is invalid, expired or has already been used. Request a new link.",
+    'auth.requestNewResetLink': "Send a new link",
+
     // Nav / Layout
     'nav.dashboard': 'Dashboard',
     'nav.workouts': 'Workouts',

@@ -71,6 +71,11 @@ export function LoginPage() {
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
               />
             </div>
+            <div className="text-right">
+              <Link to="/forgot-password" className="text-sm text-primary hover:underline">
+                {t('auth.forgotPassword')}
+              </Link>
+            </div>
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? t('auth.loggingIn') : t('auth.loginButton')}
             </Button>
