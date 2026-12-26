@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,6 +12,8 @@ import { useTranslation } from '@/i18n/useTranslation';
 import { TranslationKey } from '@/i18n/translations';
 import { ExerciseDetailDialog } from './ExerciseDetailDialog';
 import { CardioBadge } from './CardioBadge';
+import { ExerciseSortSelect } from './ExerciseSortSelect';
+import { sortExercises, usageStats, useExerciseSort } from '@/lib/exerciseSort';
 import { isHiddenByPreferences } from '@/lib/exerciseFilters';
 
 interface ExerciseSelectorProps {
@@ -36,7 +38,8 @@ const BODY_PART_KEYS: { value: string; key: TranslationKey }[] = [
 ];
 
 export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: ExerciseSelectorProps) {
-  const { exercises, settings } = useGymStore();
+  const { exercises, workouts, settings } = useGymStore();
+  const [sort, setSort] = useExerciseSort();
   const lang = settings.language;
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -58,7 +61,7 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
   const visibleBodyParts = BODY_PART_KEYS.filter(bp => bp.value === 'all' || !hiddenBodyParts.includes(bp.value));
   const visibleEquipment = EQUIPMENT_FILTER_GROUPS.filter(eq => eq.value === 'all' || !hiddenEquipment.includes(eq.value));
 
-  const filteredExercises = exercises.filter((exercise) => {
+  const filteredUnsorted = exercises.filter((exercise) => {
     if (isHiddenByPreferences(exercise, hiddenBodyParts, hiddenEquipment)) return false;
 
     const searchLower = search.toLowerCase();
@@ -83,6 +86,12 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
     })();
     return matchesSearch && matchesCategory && matchesBodyPart && matchesEquip;
   });
+
+  const stats = useMemo(() => usageStats(workouts), [workouts]);
+  const filteredExercises = useMemo(
+    () => sortExercises(filteredUnsorted, sort, stats, lang),
+    [filteredUnsorted, sort, stats, lang]
+  );
 
   const handleSelect = (exercise: Exercise) => {
     onSelect(exercise.id);
@@ -122,6 +131,8 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
                 className="pl-9 h-11"
               />
             </div>
+
+            <ExerciseSortSelect value={sort} onChange={setSort} className="h-11" />
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 [&>div]:min-w-0 [&>div:last-child]:col-span-2 sm:[&>div:last-child]:col-span-1">
               <div>
