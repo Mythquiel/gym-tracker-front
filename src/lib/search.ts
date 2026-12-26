@@ -119,7 +119,11 @@ const SHORT_PART = 3;
 
 const haystackCache = new WeakMap<Exercise, string>();
 
-/** The normalized text an exercise is searched in: Polish and English name plus muscle names. */
+/**
+ * The normalized text an exercise is searched in: Polish and English name plus muscle names.
+ * Cached per exercise object. Invariant: nothing in it depends on the UI language (muscle names are always
+ * the Polish ones), so the cache needs no language key; if that changes, key the cache by language.
+ */
 export function exerciseSearchText(exercise: Exercise): string {
   let cached = haystackCache.get(exercise);
   if (cached === undefined) {
@@ -131,10 +135,13 @@ export function exerciseSearchText(exercise: Exercise): string {
   return cached;
 }
 
-/** Build a reusable predicate for a query; an empty query matches everything. */
+/**
+ * Build a reusable predicate for a query. A blank query matches everything; a query that has text but
+ * nothing searchable in it ("??", Cyrillic) matches nothing, instead of silently showing the whole list.
+ */
 export function createExerciseMatcher(query: string): (exercise: Exercise) => boolean {
   const groups = parseQuery(query);
-  if (groups.length === 0) return () => true;
+  if (groups.length === 0) return query.trim() === '' ? () => true : () => false;
   return (exercise) => matchesQuery(exerciseSearchText(exercise), groups);
 }
 
