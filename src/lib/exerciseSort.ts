@@ -54,7 +54,9 @@ export function sortExercises(
 ): Exercise[] {
   const locale = lang === 'en' ? 'en' : 'pl';
   const label = (e: Exercise) => (lang === 'en' && e.nameEn ? e.nameEn : e.name);
-  const byName = (a: Exercise, b: Exercise) => label(a).localeCompare(label(b), locale, { sensitivity: 'base' });
+  // One collator is much faster than localeCompare with a locale on every comparison (708 exercises, every keystroke).
+  const collator = new Intl.Collator(locale, { sensitivity: 'base' });
+  const byName = (a: Exercise, b: Exercise) => collator.compare(label(a), label(b));
   const rank = (e: Exercise) => DIFFICULTY_ORDER[e.difficulty ?? ''] ?? 99;
 
   const list = [...exercises];
