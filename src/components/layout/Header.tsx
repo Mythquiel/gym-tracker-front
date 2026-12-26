@@ -1,13 +1,35 @@
-import { Dumbbell, Moon, Sun } from 'lucide-react';
+import { Dumbbell, LogOut, Moon, Sun } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { useGymStore } from '@/store/useGymStore';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+import { useAuth } from '@/auth/AuthContext';
+import { useGymStore, flushPendingSets } from '@/store/useGymStore';
 import { useTranslation } from '@/i18n/useTranslation';
 import { MobileMenu } from './Sidebar';
 
 export function Header() {
   const { settings, updateSettings } = useGymStore();
   const { t } = useTranslation();
+  const { logout } = useAuth();
+
+  // Values typed just before logging out must reach the server while the session is still valid.
+  const handleLogout = async () => {
+    try {
+      await flushPendingSets();
+    } finally {
+      logout();
+    }
+  };
 
   return (
     <header className="app-header shrink-0 border-b bg-card">
@@ -19,11 +41,30 @@ export function Header() {
             Gymmetry
           </Link>
         </div>
-        <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0"
-          aria-label={t(settings.darkMode ? 'nav.lightMode' : 'nav.darkMode')}
-          onClick={() => updateSettings({ darkMode: !settings.darkMode })}>
-          {settings.darkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-        </Button>
+        <div className="flex shrink-0 items-center">
+          <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0"
+            aria-label={t(settings.darkMode ? 'nav.lightMode' : 'nav.darkMode')}
+            onClick={() => updateSettings({ darkMode: !settings.darkMode })}>
+            {settings.darkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+          </Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label={t('settings.logout')}>
+                <LogOut className="h-5 w-5" />
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t('header.logoutTitle')}</AlertDialogTitle>
+                <AlertDialogDescription>{t('header.logoutDesc')}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+                <AlertDialogAction onClick={handleLogout}>{t('settings.logout')}</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
       </div>
     </header>
   );
