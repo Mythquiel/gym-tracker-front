@@ -13,7 +13,8 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { useAuth } from '@/auth/AuthContext';
-import { useGymStore, flushPendingSets } from '@/store/useGymStore';
+import { useGymStore } from '@/store/useGymStore';
+import { useFlushSets } from '@/hooks/useFlushSets';
 import { useTranslation } from '@/i18n/useTranslation';
 import { Logo } from '@/components/brand/Logo';
 
@@ -21,14 +22,12 @@ export function Header({ activeWorkout = false }: { activeWorkout?: boolean }) {
   const { settings, updateSettings } = useGymStore();
   const { t } = useTranslation();
   const { logout } = useAuth();
+  const { flushOrConfirm, flushDialog } = useFlushSets();
 
   // Values typed just before logging out must reach the server while the session is still valid.
   const handleLogout = async () => {
-    try {
-      await flushPendingSets();
-    } finally {
-      logout();
-    }
+    // If something could not be saved, stay logged in (the user was told) instead of losing it.
+    if (await flushOrConfirm()) logout();
   };
 
   return (
@@ -75,6 +74,7 @@ export function Header({ activeWorkout = false }: { activeWorkout?: boolean }) {
           </AlertDialog>
         </div>
       </div>
+      {flushDialog}
     </header>
   );
 }
