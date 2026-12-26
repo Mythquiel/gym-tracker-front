@@ -28,10 +28,17 @@ export function resumeClock(state: ClockState, nowMs: number): ClockState {
   return { pausedAt: null, pausedMs: state.pausedMs + Math.max(0, nowMs - state.pausedAt) };
 }
 
-/** Epoch ms of an ISO timestamp, or null if it cannot be parsed. */
+/**
+ * Epoch ms of an ISO timestamp, or null if it cannot be parsed.
+ * The backend sends OffsetDateTime (always with "Z" or an offset). Should a timestamp ever arrive
+ * without a zone it is read as UTC, not as the phone's local time. Fractions are cut to milliseconds
+ * (the server sends microseconds/nanoseconds, which not every Safari version parses).
+ */
 export function parseStartMs(createdAt: string | undefined | null): number | null {
   if (!createdAt) return null;
-  const ms = Date.parse(createdAt);
+  let text = createdAt.trim().replace(/(\.\d{3})\d+/, '$1');
+  if (/^\d{4}-\d{2}-\d{2}T[\d:.]+$/.test(text)) text += 'Z';
+  const ms = Date.parse(text);
   return Number.isFinite(ms) ? ms : null;
 }
 

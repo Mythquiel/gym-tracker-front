@@ -113,6 +113,14 @@ describe('parseStartMs', () => {
     expect(parseStartMs('2026-12-26T11:00:00+01:00')).toBe(START);
     expect(parseStartMs('2026-12-26T10:00:00Z')).toBe(START);
   });
+  it('reads a timestamp without a zone as UTC (not the phone\'s local time)', () => {
+    expect(parseStartMs('2026-12-26T10:00:00')).toBe(START);
+    expect(parseStartMs('2026-12-26T10:00:00.250')).toBe(START + 250);
+  });
+  it('accepts microsecond / nanosecond fractions as the server sends them', () => {
+    expect(parseStartMs('2026-12-26T10:00:00.123456Z')).toBe(START + 123);
+    expect(parseStartMs('2026-12-26T11:00:00.987654321+01:00')).toBe(START + 987);
+  });
   it('returns null for garbage', () => {
     expect(parseStartMs(undefined)).toBeNull();
     expect(parseStartMs('not a date')).toBeNull();

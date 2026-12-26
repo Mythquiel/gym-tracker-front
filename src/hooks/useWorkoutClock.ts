@@ -4,6 +4,7 @@ import {
   clearClockState,
   elapsedSeconds,
   parseStartMs,
+  RUNNING_CLOCK,
   pauseClock,
   readClockState,
   resumeClock,
@@ -18,21 +19,24 @@ const storage = typeof localStorage !== 'undefined' ? localStorage : undefined;
  * from timestamps on a 1 s tick and straight away when the app comes back to the foreground.
  */
 export function useWorkoutClock(workoutId: string | undefined, createdAt: string | undefined) {
-  const [clock, setClock] = useState<ClockState>(() => (workoutId ? readClockState(storage, workoutId) : { pausedAt: null, pausedMs: 0 }));
+  // The state is keyed by workout id, so the first render after the id changes never uses the previous workout's pauses.
+  const [stored, setStored] = useState<{ id: string | undefined; clock: ClockState }>(() => ({
+    id: workoutId,
+    clock: workoutId ? readClockState(storage, workoutId) : RUNNING_CLOCK,
+  }));
   const [now, setNow] = useState(() => Date.now());
   const startMs = parseStartMs(createdAt);
+  const clock = stored.id === workoutId ? stored.clock : workoutId ? readClockState(storage, workoutId) : RUNNING_CLOCK;
 
   const clockRef = useRef(clock);
   clockRef.current = clock;
 
-  // Different workout (or first render with the id): load its saved pauses.
+  // Adopt the new workout's saved pauses.
   useEffect(() => {
-    if (!workoutId) return;
-    const saved = readClockState(storage, workoutId);
-    clockRef.current = saved;
-    setClock(saved);
+    if (stored.id === workoutId) return;
+    setStored({ id: workoutId, clock: workoutId ? readClockState(storage, workoutId) : RUNNING_CLOCK });
     setNow(Date.now());
-  }, [workoutId]);
+  }, [workoutId, stored.id]);
 
   const isRunning = clock.pausedAt === null;
 
@@ -53,7 +57,7 @@ export function useWorkoutClock(workoutId: string | undefined, createdAt: string
 
   const update = useCallback((next: ClockState) => {
     clockRef.current = next;
-    setClock(next);
+    setStored({ id: workoutId, clock: next });
     setNow(Date.now());
     if (workoutId) writeClockState(storage, workoutId, next);
   }, [workoutId]);
