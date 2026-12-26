@@ -369,7 +369,10 @@ export interface ProgressChange {
   to: number;
 }
 
-/** Change between the first and the last session of the (already range-filtered) list; null if < 2 sessions or the baseline is 0. */
+/**
+ * Change between the first and the last session of the (already range-filtered) list.
+ * Null if < 2 sessions, if they all fall on the same day (nothing to compare over time) or the baseline is 0.
+ */
 export function calculateProgressChange(
   sessions: ExerciseSession[],
   metric: ProgressMetric
@@ -380,13 +383,9 @@ export function calculateProgressChange(
   const last = valid[valid.length - 1];
   const from = sessionValue(first, metric)!;
   const to = sessionValue(last, metric)!;
-  if (from <= 0) return null;
-  return {
-    percent: ((to - from) / from) * 100,
-    spanDays: differenceInCalendarDays(parseISO(last.date), parseISO(first.date)),
-    from,
-    to,
-  };
+  const spanDays = differenceInCalendarDays(parseISO(last.date), parseISO(first.date));
+  if (from <= 0 || spanDays < 1) return null;
+  return { percent: ((to - from) / from) * 100, spanDays, from, to };
 }
 
 export interface RecordEntry {
@@ -435,6 +434,53 @@ export function getCardioMetrics(sessions: ExerciseSession[]): CardioMetrics {
     }
   });
   return result;
+}
+
+/** Session with the highest value for the metric (the latest one on ties). */
+export function getBestSession(sessions: ExerciseSession[], metric: ProgressMetric): ExerciseSession | null {
+  let best: ExerciseSession | null = null;
+  let bestValue = -Infinity;
+  sessions.forEach(s => {
+    const v = sessionValue(s, metric);
+    if (v !== undefined && v >= bestValue) {
+      best = s;
+      bestValue = v;
+    }
+  });
+  return best;
+}
+
+export interface ProgressView {
+  /** Sessions with a value for the metric, all time. */
+  all: ExerciseSession[];
+  /** `all` limited to the range. */
+  inRange: ExerciseSession[];
+  /** Record history of the metric, all time, newest first. */
+  records: RecordEntry[];
+  change: ProgressChange | null;
+  /** Best session of the range. */
+  best: ExerciseSession | null;
+  /** Cardio metrics over ALL sessions of the range, whatever metric is displayed (time-only sessions count too). */
+  cardio: CardioMetrics;
+}
+
+/** Everything the progress screen shows for one metric and range. Pass the unfiltered sessions of the exercise. */
+export function getProgressView(
+  sessions: ExerciseSession[],
+  metric: ProgressMetric,
+  range: ProgressRange,
+  now: Date = new Date()
+): ProgressView {
+  const all = sessionsWithMetric(sessions, metric);
+  const inRange = filterSessionsByRange(all, range, now);
+  return {
+    all,
+    inRange,
+    records: getRecordHistory(all, metric),
+    change: calculateProgressChange(inRange, metric),
+    best: getBestSession(inRange, metric),
+    cardio: getCardioMetrics(filterSessionsByRange(sessions, range, now)),
+  };
 }
 
 /**
