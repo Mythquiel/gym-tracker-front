@@ -112,7 +112,8 @@ export function SetInput({
     onUpdate({ distance: kmToMeters(value) });
   };
 
-  const commit = () => { void flushPendingSets(); };
+  // A failure shows up in the sync status (and blocks finishing the workout), so no toast per blur.
+  const commit = () => { flushPendingSets().catch(() => {}); };
 
   // On leaving a field, show the time normalised (90 s becomes 1 min 30 s).
   const commitDuration = () => {

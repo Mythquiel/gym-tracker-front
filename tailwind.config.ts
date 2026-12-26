@@ -52,6 +52,8 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        // Personal records (gold)
+        record: "hsl(var(--record))",
       },
       borderRadius: {
         xl: "1rem",

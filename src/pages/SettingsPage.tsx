@@ -11,7 +11,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Moon, Sun, LogOut, Upload, Lock, EyeOff, Flame } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Moon, Sun, LogOut, Upload, Lock, EyeOff, Flame, ShieldCheck, ChevronRight } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useGymStore } from '@/store/useGymStore';
 import { useAuth } from '@/auth/AuthContext';
@@ -20,6 +21,7 @@ import { authApi } from '@/api/authService';
 import { useTranslation } from '@/i18n/useTranslation';
 import { TranslationKey } from '@/i18n/translations';
 import { EQUIPMENT_FILTER_GROUPS } from '@/lib/translations';
+import { useWeeklyGoal } from '@/lib/weeklyGoal';
 
 const BODY_PART_KEYS: { value: string; key: TranslationKey }[] = [
   { value: 'chest', key: 'bodyPart.chest' },
@@ -318,6 +320,38 @@ function PreferencesCard() {
   );
 }
 
+function WeeklyGoalCard() {
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const [goal, setGoal] = useWeeklyGoal(user?.id);
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t('settings.trainingGoal')}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <Label htmlFor="weekly-goal">{t('settings.weeklyGoal')}</Label>
+            <p className="text-sm text-muted-foreground">{t('settings.weeklyGoalDesc')}</p>
+          </div>
+          <Select value={String(goal)} onValueChange={(value) => setGoal(parseInt(value, 10))}>
+            <SelectTrigger id="weekly-goal" className="w-32">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                <SelectItem key={n} value={String(n)}>{n}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function SettingsPage() {
   const { settings, updateSettings, migrateFromLocalStorage } = useGymStore();
   const { user, logout } = useAuth();
@@ -407,6 +441,21 @@ export function SettingsPage() {
           </div>
         </CardContent>
       </Card>
+
+      {user?.isAdmin && (
+        // On mobile the bottom nav has no admin entry; the desktop sidebar has its own link.
+        <Link to="/admin"
+          className="flex min-h-14 items-center gap-3 rounded-2xl bg-card p-4 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden">
+          <ShieldCheck className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium">{t('nav.admin')}</span>
+            <span className="block text-sm text-muted-foreground">{t('settings.adminDesc')}</span>
+          </span>
+          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </Link>
+      )}
+
+      <WeeklyGoalCard />
 
       <Card>
         <CardHeader>

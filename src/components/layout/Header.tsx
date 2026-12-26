@@ -1,4 +1,4 @@
-import { Dumbbell, LogOut, Moon, Sun } from 'lucide-react';
+import { ArrowLeft, LogOut, Moon, Sun } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import {
@@ -13,33 +13,41 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { useAuth } from '@/auth/AuthContext';
-import { useGymStore, flushPendingSets } from '@/store/useGymStore';
+import { useGymStore } from '@/store/useGymStore';
+import { useFlushSets } from '@/hooks/useFlushSets';
 import { useTranslation } from '@/i18n/useTranslation';
-import { MobileMenu } from './Sidebar';
+import { Logo } from '@/components/brand/Logo';
 
-export function Header() {
+export function Header({ activeWorkout = false }: { activeWorkout?: boolean }) {
   const { settings, updateSettings } = useGymStore();
   const { t } = useTranslation();
   const { logout } = useAuth();
+  const { flushOrConfirm, flushDialog } = useFlushSets();
 
   // Values typed just before logging out must reach the server while the session is still valid.
   const handleLogout = async () => {
-    try {
-      await flushPendingSets();
-    } finally {
-      logout();
-    }
+    // If something could not be saved, stay logged in (the user was told) instead of losing it.
+    if (await flushOrConfirm()) logout();
   };
 
   return (
-    <header className="app-header shrink-0 border-b bg-card">
+    <header className="app-header shrink-0 bg-background">
       <div className="flex min-h-16 items-center justify-between gap-3 px-3 sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-2">
-          <MobileMenu />
-          <Link to="/dashboard" className="flex min-h-11 items-center gap-2 rounded-md font-heading text-lg font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden">
-            <Dumbbell className="h-5 w-5 text-primary" aria-hidden="true" />
-            Gymmetry
-          </Link>
+          {activeWorkout ? (
+            // Leaving does not end the workout: it stays open and the dashboard offers "Resume workout".
+            <Button asChild variant="ghost" className="-ml-1 h-11 gap-1.5 px-2 text-base font-medium">
+              <Link to="/dashboard" aria-label={t('nav.exitWorkoutLabel')}>
+                <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+                {t('nav.exitWorkout')}
+              </Link>
+            </Button>
+          ) : (
+            <Link to="/dashboard" className="flex min-h-11 items-center gap-2.5 rounded-md font-heading text-lg font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden">
+              <Logo className="h-8 w-8" />
+              Gymmetry
+            </Link>
+          )}
         </div>
         <div className="flex shrink-0 items-center">
           <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0"
@@ -66,6 +74,7 @@ export function Header() {
           </AlertDialog>
         </div>
       </div>
+      {flushDialog}
     </header>
   );
 }
