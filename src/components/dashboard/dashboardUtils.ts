@@ -1,5 +1,6 @@
 import { parseISO } from 'date-fns';
 import type { Workout } from '@/types';
+import { countsAsWorkout } from '@/lib/sets';
 
 export function dateLocale(lang: 'pl' | 'en'): string {
   return lang === 'en' ? 'en-US' : 'pl-PL';
@@ -14,7 +15,7 @@ export function findUnfinishedWorkout(workouts: Workout[]): Workout | null {
 
 /** The most recent finished workout by date (ties broken by creation time). */
 export function findLastCompletedWorkout(workouts: Workout[]): Workout | null {
-  const done = workouts.filter((w) => w.completed);
+  const done = workouts.filter(countsAsWorkout);
   if (done.length === 0) return null;
   return done.reduce((latest, w) => {
     // parseISO: a date-only 'yyyy-MM-dd' is local midnight (new Date() would read it as UTC and shift the day).

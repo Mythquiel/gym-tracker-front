@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { addDays, isSameDay, parseISO, startOfWeek } from 'date-fns';
 import type { Workout } from '@/types';
+import { countsAsWorkout } from '@/lib/sets';
 
 /**
  * Weekly workout goal (1-7), kept on the device only - there is no backend field for it.
@@ -66,12 +67,12 @@ export interface WeekProgress {
 
 /** Completed workouts of the current calendar week and which days of it have one. */
 export function getWeekProgress(
-  workouts: Pick<Workout, 'date' | 'completed'>[],
+  workouts: Pick<Workout, 'date' | 'completed' | 'exercises'>[],
   weekStartsOn: 0 | 1 = 1,
   now: Date = new Date(),
 ): WeekProgress {
   const start = startOfWeek(now, { weekStartsOn });
-  const dates = workouts.filter((w) => w.completed).map((w) => parseISO(w.date));
+  const dates = workouts.filter(countsAsWorkout).map((w) => parseISO(w.date));
   const days = Array.from({ length: 7 }, (_, i) => {
     const date = addDays(start, i);
     return { date, hasWorkout: dates.some((d) => isSameDay(d, date)), isToday: isSameDay(date, now) };
