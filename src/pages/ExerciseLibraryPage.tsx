@@ -14,6 +14,17 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { removeFavourite } from '@/hooks/useFavouriteExercises';
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -83,6 +94,8 @@ export function ExerciseLibraryPage() {
   const [segment, setSegment] = useState<ExerciseSegment>('all');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<Exercise | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const pageRef = useRef<HTMLDivElement>(null);
   const listAnchorRef = useRef<HTMLDivElement>(null);
@@ -101,6 +114,7 @@ export function ExerciseLibraryPage() {
     filters,
     sort,
     segment,
+    onSegmentFallback: setSegment,
   });
 
   const activeFilterCount = countActiveFilters(filters);
@@ -126,16 +140,21 @@ export function ExerciseLibraryPage() {
 
   const clearFilters = useCallback(() => setFilters(EMPTY_FILTERS), []);
 
-  const handleDelete = useCallback(
-    async (exercise: Exercise) => {
-      try {
-        await deleteExercise(exercise.id);
-      } catch {
-        toast({ title: t('activeWorkout.actionFailed'), variant: 'destructive' });
-      }
-    },
-    [deleteExercise, toast, t]
-  );
+  const requestDelete = useCallback((exercise: Exercise) => setPendingDelete(exercise), []);
+
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    try {
+      await deleteExercise(pendingDelete.id);
+      removeFavourite(pendingDelete.id);
+      setPendingDelete(null);
+    } catch {
+      toast({ title: t('activeWorkout.actionFailed'), variant: 'destructive' });
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const handleAddExercise = async () => {
     if (newExercise.name && newExercise.muscleGroups.length > 0) {
@@ -321,7 +340,7 @@ export function ExerciseLibraryPage() {
           columns={columns}
           estimateSize={92}
           label={t('library.exerciseList')}
-          renderItem={(exercise) => <ExerciseCard exercise={exercise} lang={lang} onDelete={handleDelete} />}
+          renderItem={(exercise) => <ExerciseCard exercise={exercise} lang={lang} onDelete={requestDelete} />}
         />
 
         {items.length === 0 && (
@@ -330,6 +349,32 @@ export function ExerciseLibraryPage() {
           </div>
         )}
       </div>
+
+      <AlertDialog open={pendingDelete !== null} onOpenChange={(open) => { if (!open && !deleting) setPendingDelete(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('library.deleteTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('library.deleteDescription', {
+                name: pendingDelete ? (lang === 'en' && pendingDelete.nameEn ? pendingDelete.nameEn : pendingDelete.name) : '',
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={(e) => {
+                e.preventDefault();
+                void confirmDelete();
+              }}
+            >
+              {t('common.delete')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <ExerciseFilterSheet
         open={filtersOpen}

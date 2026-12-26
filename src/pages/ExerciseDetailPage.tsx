@@ -4,6 +4,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ArrowLeft, Dumbbell, Target, Layers, ListOrdered, Lightbulb, BarChart3, Plus, Check, AlertCircle } from 'lucide-react';
+import { format } from 'date-fns';
 import { useGymStore } from '@/store/useGymStore';
 import {
   translateMuscle,
@@ -84,7 +85,9 @@ export function ExerciseDetailPage() {
   const [adding, setAdding] = useState(false);
   const [confirmStart, setConfirmStart] = useState(false);
   // Result of the last "add to workout", shown next to the button (a toast alone is easy to miss).
-  const [result, setResult] = useState<{ ok: true; workoutId: string; workoutName: string } | { ok: false } | null>(null);
+  const [result, setResult] = useState<
+    { ok: true; workoutId: string; workoutName: string; setFailed: boolean } | { ok: false } | null
+  >(null);
 
   useEffect(() => { setResult(null); }, [id]);
 
@@ -114,10 +117,20 @@ export function ExerciseDetailPage() {
     .filter((w) => !w.completed)
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))[0];
 
-  /** Adds this exercise to `workoutId`; cardio starts with one empty entry, as in the active workout's picker. */
-  const addToWorkout = async (workoutId: string) => {
+  /**
+   * Adds this exercise to `workoutId`; cardio starts with one empty entry, as in the active workout's picker.
+   * Throws only if the exercise itself was not added. If it was added but the cardio entry failed, it resolves
+   * with `setFailed`, so a retry by the user cannot add the exercise a second time.
+   */
+  const addToWorkout = async (workoutId: string): Promise<{ setFailed: boolean }> => {
     const workoutExerciseId = await addExerciseToWorkout(workoutId, exercise.id);
-    if (exercise.category === 'cardio') await addSetToWorkoutExercise(workoutId, workoutExerciseId);
+    if (exercise.category !== 'cardio') return { setFailed: false };
+    try {
+      await addSetToWorkoutExercise(workoutId, workoutExerciseId);
+      return { setFailed: false };
+    } catch {
+      return { setFailed: true };
+    }
   };
 
   const handleAdd = async () => {
@@ -128,8 +141,9 @@ export function ExerciseDetailPage() {
     setAdding(true);
     setResult(null);
     try {
-      await addToWorkout(activeWorkout.id);
-      setResult({ ok: true, workoutId: activeWorkout.id, workoutName: activeWorkout.name });
+      const { setFailed } = await addToWorkout(activeWorkout.id);
+      setResult({ ok: true, workoutId: activeWorkout.id, workoutName: activeWorkout.name, setFailed });
+      if (setFailed) toast({ title: t('library.addedWithoutSet') });
     } catch {
       setResult({ ok: false });
       toast({ title: t('library.addFailed'), variant: 'destructive' });
@@ -144,12 +158,14 @@ export function ExerciseDetailPage() {
       const date = new Date();
       const workoutId = await addWorkout({
         name: t('library.defaultWorkoutName', { date: date.toLocaleDateString(uiLang === 'en' ? 'en-US' : 'pl-PL') }),
-        date: date.toISOString().split('T')[0],
+        // Local calendar day (toISOString would give the UTC day: yesterday for a workout started after midnight in Poland).
+        date: format(date, 'yyyy-MM-dd'),
         completed: false,
       });
       setConfirmStart(false);
       try {
-        await addToWorkout(workoutId);
+        const { setFailed } = await addToWorkout(workoutId);
+        if (setFailed) toast({ title: t('library.addedWithoutSet') });
       } catch {
         // The workout exists now; it opens without the exercise and the user can add it from there.
         toast({ title: t('library.addFailed'), variant: 'destructive' });
@@ -196,6 +212,12 @@ export function ExerciseDetailPage() {
             {t('library.goToWorkout')}
           </Button>
         </div>
+      )}
+      {result?.ok && result.setFailed && (
+        <p role="alert" className="flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+          <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+          {t('library.addedWithoutSet')}
+        </p>
       )}
       {result && !result.ok && (
         <p role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">

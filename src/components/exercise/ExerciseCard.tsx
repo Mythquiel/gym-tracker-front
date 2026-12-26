@@ -68,14 +68,14 @@ export const ExerciseCard = memo(function ExerciseCard({ exercise, lang, onDelet
           )}
         </div>
       </Link>
-      <div className="flex shrink-0 flex-col items-center py-1 pr-1">
+      <div className="flex shrink-0 flex-col items-center justify-between gap-2 py-1 pr-1">
         <FavouriteButton exerciseId={exercise.id} name={name} />
         {exercise.isCustom && onDelete && (
           <button
             type="button"
             aria-label={t('library.deleteExercise', { name })}
             onClick={() => onDelete(exercise)}
-            className="flex h-11 w-11 touch-manipulation items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-11 w-11 touch-manipulation items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
           </button>
