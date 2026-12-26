@@ -20,7 +20,7 @@ export function EditWorkoutPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const flushOrWarn = useFlushSets();
+  const { flushOrConfirm, flushDialog } = useFlushSets();
   const { t } = useTranslation();
   const { getWorkout, updateWorkout } = useGymStore();
   const workout = id ? getWorkout(id) : null;
@@ -49,7 +49,7 @@ export function EditWorkoutPage() {
     }
     setSaving(true);
     try {
-      if (!(await flushOrWarn())) {
+      if (!(await flushOrConfirm())) {
         setSaving(false);
         return;
       }
@@ -136,6 +136,7 @@ export function EditWorkoutPage() {
       </div>
 
       <WorkoutExercises workout={workout} initiallyExpanded="none" />
+      {flushDialog}
     </div>
   );
 }

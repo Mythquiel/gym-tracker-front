@@ -378,7 +378,8 @@ export const translations = {
 
     // S2 reliability
     'sync.saveFailedTitle': 'Nie zapisano zmian',
-    'sync.saveFailedDesc': 'Nie udało się zapisać serii na serwerze. Sprawdź połączenie i spróbuj ponownie – wpisane wartości nie zostały utracone.',
+    'sync.saveFailedDesc': 'Nie udało się zapisać części zmian. Sprawdź połączenie i spróbuj ponownie albo odrzuć te zmiany i kontynuuj.',
+    'sync.discardContinue': 'Odrzuć i kontynuuj',
     'sync.saved': 'Zapisano',
     'sync.saving': 'Zapisywanie…',
     'sync.error': 'Błąd zapisu',
@@ -764,7 +765,8 @@ export const translations = {
 
     // S2 reliability
     'sync.saveFailedTitle': 'Changes not saved',
-    'sync.saveFailedDesc': 'Could not save your sets to the server. Check your connection and try again – the values you entered are not lost.',
+    'sync.saveFailedDesc': 'Some changes could not be saved. Check your connection and retry, or discard them and continue.',
+    'sync.discardContinue': 'Discard and continue',
     'sync.saved': 'Saved',
     'sync.saving': 'Saving…',
     'sync.error': 'Save error',

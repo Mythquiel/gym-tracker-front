@@ -22,12 +22,12 @@ export function Header() {
   const { settings, updateSettings } = useGymStore();
   const { t } = useTranslation();
   const { logout } = useAuth();
-  const flushOrWarn = useFlushSets();
+  const { flushOrConfirm, flushDialog } = useFlushSets();
 
   // Values typed just before logging out must reach the server while the session is still valid.
   const handleLogout = async () => {
     // If something could not be saved, stay logged in (the user was told) instead of losing it.
-    if (await flushOrWarn()) logout();
+    if (await flushOrConfirm()) logout();
   };
 
   return (
@@ -65,6 +65,7 @@ export function Header() {
           </AlertDialog>
         </div>
       </div>
+      {flushDialog}
     </header>
   );
 }

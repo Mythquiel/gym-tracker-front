@@ -10,7 +10,8 @@ import type {
 } from '@/types';
 import { findPersonalRecords } from '@/lib/calculations';
 import { workoutApi, exerciseApi, profileApi, migrateApi } from '@/api/workoutService';
-import { createWriteQueue, type SyncStatus } from './setWriteQueue';
+import { createWriteQueue, isRetryableError, type SyncStatus } from './setWriteQueue';
+import { clearClockState } from '@/lib/workoutClock';
 
 export { SetSaveError, type SyncStatus } from './setWriteQueue';
 
@@ -78,14 +79,20 @@ const setWriteQueue = createWriteQueue<Set>({
     try {
       await workoutApi.updateSet(setId, updates, { signal });
     } catch (err: any) {
-      // The set no longer exists on the server (deleted elsewhere): there is nothing left to save.
-      if (err?.response?.status === 404) return;
+      // 404 means "nothing left to save" only for a set that is really gone from the app (deleted).
+      // Otherwise it is a glitch (proxy, service worker, set not on the server yet) and must not lose data.
+      if (err?.response?.status === 404 && !setExistsInStore(setId)) return;
       throw err;
     }
   },
+  isRetryable: (err) => (err as any)?.response?.status === 404 || isRetryableError(err),
   onStatusChange: (syncStatus) => useGymStore.setState({ syncStatus }),
   onFailure: (_setId, err: any) => useGymStore.setState({ error: err?.message ?? 'Could not save set' }),
 });
+
+function setExistsInStore(setId: string): boolean {
+  return useGymStore.getState().workouts.some((w) => w.exercises.some((ex) => ex.sets.some((s) => s.id === setId)));
+}
 
 function dropPendingSaves(setIds: string[]) {
   setWriteQueue.drop(setIds);
@@ -255,7 +262,10 @@ export const useGymStore = create<GymState>()(
     },
 
     deleteWorkout: async (id) => {
+      const setIds = get().workouts.find((w) => w.id === id)?.exercises.flatMap((e) => e.sets.map((s) => s.id)) ?? [];
       await workoutApi.delete(id);
+      dropPendingSaves(setIds);
+      clearClockState(localStorage, id);
       set((state) => {
         state.workouts = state.workouts.filter((w) => w.id !== id);
       });

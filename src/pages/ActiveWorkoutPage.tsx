@@ -7,6 +7,7 @@ import { Check, Clock, Pause, Play } from 'lucide-react';
 import { useGymStore } from '@/store/useGymStore';
 import { useWorkoutClock } from '@/hooks/useWorkoutClock';
 import { useFlushSets } from '@/hooks/useFlushSets';
+import { SyncIndicator } from '@/components/workout/SyncIndicator';
 import { WorkoutExercises } from '@/components/workout/WorkoutExercises';
 import { formatTime } from '@/lib/utils';
 import { bodyDataFromSettings, estimateWorkoutCalories } from '@/lib/calories';
@@ -23,7 +24,7 @@ export function ActiveWorkoutPage() {
   // Timestamp-based: counts from the workout's creation time, so it is right after the phone slept or the page reloaded.
   const clock = useWorkoutClock(workout?.id, workout?.createdAt);
   const seconds = workout?.completed && workout.duration != null ? workout.duration : clock.seconds;
-  const flushOrWarn = useFlushSets();
+  const { flushOrConfirm, flushDialog } = useFlushSets();
 
   const [finishing, setFinishing] = useState(false);
 
@@ -53,8 +54,8 @@ export function ActiveWorkoutPage() {
     if (finishing) return;
     setFinishing(true);
     // Values typed in a field that is still focused must reach the server before the workout closes.
-    // If they cannot be saved, do not close it (flushOrWarn has told the user).
-    if (!(await flushOrWarn())) {
+    // If they cannot be saved, the user chooses: retry, discard them and continue, or cancel (then we do not close).
+    if (!(await flushOrConfirm())) {
       setFinishing(false);
       return;
     }
@@ -97,6 +98,7 @@ export function ActiveWorkoutPage() {
               <p className="truncate text-sm text-muted-foreground">
                 {workout.exercises.length} {t('workouts.exercises')} · {totalSets} {t('activeWorkout.sets').toLowerCase()}
               </p>
+              <SyncIndicator />
             </div>
             <Badge variant="secondary" className="shrink-0 px-3 py-1.5 text-base sm:px-4 sm:py-2 sm:text-lg">
               <Clock className="mr-1 h-4 w-4 sm:mr-2" />
@@ -123,6 +125,7 @@ export function ActiveWorkoutPage() {
       </Card>
 
       <WorkoutExercises workout={workout} initiallyExpanded="last" />
+      {flushDialog}
     </div>
   );
 }
