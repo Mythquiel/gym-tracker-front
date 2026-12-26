@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,8 @@ import { useWorkoutClock } from '@/hooks/useWorkoutClock';
 import { useFlushSets } from '@/hooks/useFlushSets';
 import { SyncIndicator } from '@/components/workout/SyncIndicator';
 import { WorkoutExercises } from '@/components/workout/WorkoutExercises';
+import { EmptyWorkoutDialog } from '@/components/workout/FinishDialogs';
+import { isWorkoutEmpty } from '@/lib/sets';
 import { formatTime } from '@/lib/utils';
 import { bodyDataFromSettings, estimateWorkoutCalories } from '@/lib/calories';
 import { useToast } from '@/hooks/use-toast';
@@ -19,7 +21,7 @@ export function ActiveWorkoutPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { t } = useTranslation();
-  const { getWorkout, updateWorkout, settings } = useGymStore();
+  const { getWorkout, updateWorkout, deleteWorkout, removeEmptySets, settings } = useGymStore();
   const workout = id ? getWorkout(id) : null;
   // Timestamp-based: counts from the workout's creation time, so it is right after the phone slept or the page reloaded.
   const clock = useWorkoutClock(workout?.id, workout?.createdAt);
@@ -27,8 +29,15 @@ export function ActiveWorkoutPage() {
   const { flushOrConfirm, flushDialog } = useFlushSets();
 
   const [finishing, setFinishing] = useState(false);
+  const [emptyOpen, setEmptyOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteFailed, setDeleteFailed] = useState(false);
+  // Set while an empty workout is being thrown away: it leaves the store just before we navigate,
+  // and that moment must not flash "workout not found".
+  const leaving = useRef(false);
 
   if (!workout) {
+    if (leaving.current) return null;
     return (
       <div className="text-center py-12">
         <p className="text-muted-foreground">{t('activeWorkout.notFound')}</p>
@@ -42,17 +51,24 @@ export function ActiveWorkoutPage() {
   const totalSets = workout.exercises.reduce((total, ex) => total + ex.sets.length, 0);
 
   const handleFinishWorkout = async () => {
-    if (totalSets === 0) {
-      toast({
-        title: t('activeWorkout.cannotFinish'),
-        description: t('activeWorkout.doAtLeastOneSet'),
-        variant: 'destructive',
-      });
+    if (finishing) return;
+    // Nothing logged at all (no set with a value): an empty workout is never saved as finished.
+    const current = useGymStore.getState().getWorkout(workout.id) ?? workout;
+    if (isWorkoutEmpty(current)) {
+      setDeleteFailed(false);
+      setEmptyOpen(true);
       return;
     }
 
-    if (finishing) return;
     setFinishing(true);
+    try {
+      // Sets with nothing in them are dropped; sets with values stay as they are.
+      await removeEmptySets(workout.id);
+    } catch {
+      toast({ title: t('activeWorkout.cannotFinish'), description: t('activeWorkout.actionFailed'), variant: 'destructive' });
+      setFinishing(false);
+      return;
+    }
     // Values typed in a field that is still focused must reach the server before the workout closes.
     // If they cannot be saved, the user chooses: retry, discard them and continue, or cancel (then we do not close).
     if (!(await flushOrConfirm())) {
@@ -77,7 +93,9 @@ export function ActiveWorkoutPage() {
     }
 
     const body = bodyDataFromSettings(settings);
-    const kcal = body ? estimateWorkoutCalories({ ...workout, duration: finalSeconds }, body) : null;
+    // The saved workout (without the empty sets just removed), not the one rendered before finishing.
+    const saved = useGymStore.getState().getWorkout(workout.id) ?? workout;
+    const kcal = body ? estimateWorkoutCalories({ ...saved, duration: finalSeconds }, body) : null;
     toast({
       title: t('activeWorkout.congrats'),
       description:
@@ -85,6 +103,27 @@ export function ActiveWorkoutPage() {
     });
 
     navigate(`/workouts/${workout.id}`);
+  };
+
+  const handleDeleteEmpty = async () => {
+    if (deleting) return;
+    setDeleting(true);
+    setDeleteFailed(false);
+    leaving.current = true;
+    try {
+      // The store drops the queued set writes: the sets go away with the workout.
+      await deleteWorkout(workout.id);
+    } catch {
+      // Nothing was removed: stay here with everything as it was, and let the user try again.
+      leaving.current = false;
+      setDeleting(false);
+      setDeleteFailed(true);
+      toast({ title: t('emptyWorkout.deleteFailed'), variant: 'destructive' });
+      return;
+    }
+    clock.clear();
+    toast({ title: t('emptyWorkout.deleted') });
+    navigate('/dashboard');
   };
 
   return (
@@ -126,6 +165,13 @@ export function ActiveWorkoutPage() {
 
       <WorkoutExercises workout={workout} initiallyExpanded="last" />
       {flushDialog}
+      <EmptyWorkoutDialog
+        open={emptyOpen}
+        busy={deleting}
+        failed={deleteFailed}
+        onContinue={() => setEmptyOpen(false)}
+        onConfirm={handleDeleteEmpty}
+      />
     </div>
   );
 }

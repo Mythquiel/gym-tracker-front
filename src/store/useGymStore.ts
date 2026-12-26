@@ -12,6 +12,7 @@ import { findPersonalRecords } from '@/lib/calculations';
 import { workoutApi, exerciseApi, profileApi, migrateApi } from '@/api/workoutService';
 import { createWriteQueue, isRetryableError, type SyncStatus } from './setWriteQueue';
 import { clearClockState } from '@/lib/workoutClock';
+import { findEmptySets } from '@/lib/sets';
 
 export { SetSaveError, type SyncStatus } from './setWriteQueue';
 
@@ -54,6 +55,12 @@ interface GymState {
   updateSet: (workoutId: string, workoutExerciseId: string, setId: string, updates: Partial<Set>) => void;
   /** Removes right away and puts the set back (and rethrows) if the server refuses. */
   deleteSet: (workoutId: string, workoutExerciseId: string, setId: string) => Promise<void>;
+
+  /**
+   * Finishing a workout: deletes the sets that have no value at all (the others stay as they are).
+   * Resolves with how many were removed; rejects if the server refuses a delete (that set is back on screen).
+   */
+  removeEmptySets: (workoutId: string) => Promise<number>;
 
   // Settings
   /** Applies at once; resolves with false when the server did not accept the change. */
@@ -411,6 +418,14 @@ export const useGymStore = create<GymState>()(
         });
         throw err;
       }
+    },
+
+    removeEmptySets: async (workoutId) => {
+      const workout = get().workouts.find((w) => w.id === workoutId);
+      if (!workout) return 0;
+      const empty = findEmptySets(workout);
+      await Promise.all(empty.map(({ workoutExerciseId, setId }) => get().deleteSet(workoutId, workoutExerciseId, setId)));
+      return empty.length;
     },
 
     // Settings
