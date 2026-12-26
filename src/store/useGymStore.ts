@@ -58,7 +58,8 @@ interface GymState {
 
   /**
    * Finishing a workout: deletes the sets that have no value at all (the others stay as they are).
-   * Resolves with how many were removed; rejects if the server refuses a delete (that set is back on screen).
+   * Deletes one by one. Resolves with how many were removed; rejects at the first delete the server refuses
+   * (that set is back at its position, nothing after it was touched).
    */
   removeEmptySets: (workoutId: string) => Promise<number>;
 
@@ -424,7 +425,12 @@ export const useGymStore = create<GymState>()(
       const workout = get().workouts.find((w) => w.id === workoutId);
       if (!workout) return 0;
       const empty = findEmptySets(workout);
-      await Promise.all(empty.map(({ workoutExerciseId, setId }) => get().deleteSet(workoutId, workoutExerciseId, setId)));
+      // One at a time: every delete (and, if the server refuses, its rollback) sees the current list, so the set
+      // comes back at its real position. The first failure stops everything; sets already deleted are really gone
+      // on the server, the failed one is back on screen, the rest were never touched.
+      for (const { workoutExerciseId, setId } of empty) {
+        await get().deleteSet(workoutId, workoutExerciseId, setId);
+      }
       return empty.length;
     },
 

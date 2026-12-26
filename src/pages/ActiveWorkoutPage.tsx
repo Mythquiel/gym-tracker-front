@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -32,12 +32,9 @@ export function ActiveWorkoutPage() {
   const [emptyOpen, setEmptyOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
-  // Set while an empty workout is being thrown away: it leaves the store just before we navigate,
-  // and that moment must not flash "workout not found".
-  const leaving = useRef(false);
-
   if (!workout) {
-    if (leaving.current) return null;
+    // The empty workout has just been deleted and we are about to navigate away: render nothing, not "not found".
+    if (deleting) return null;
     return (
       <div className="text-center py-12">
         <p className="text-muted-foreground">{t('activeWorkout.notFound')}</p>
@@ -52,26 +49,28 @@ export function ActiveWorkoutPage() {
 
   const handleFinishWorkout = async () => {
     if (finishing) return;
-    // Nothing logged at all (no set with a value): an empty workout is never saved as finished.
+    setFinishing(true);
+    // First save everything typed so far (a value in a field that is still focused must be in the store and on the
+    // server before we judge the workout). If it cannot be saved the user chooses: retry, discard and continue, or cancel
+    // (then nothing has been changed or deleted).
+    if (!(await flushOrConfirm())) {
+      setFinishing(false);
+      return;
+    }
+    // Only now look at what the workout contains. Nothing with a value at all: an empty workout is never saved as finished.
     const current = useGymStore.getState().getWorkout(workout.id) ?? workout;
     if (isWorkoutEmpty(current)) {
       setDeleteFailed(false);
       setEmptyOpen(true);
-      return;
-    }
-
-    setFinishing(true);
-    try {
-      // Sets with nothing in them are dropped; sets with values stay as they are.
-      await removeEmptySets(workout.id);
-    } catch {
-      toast({ title: t('activeWorkout.cannotFinish'), description: t('activeWorkout.actionFailed'), variant: 'destructive' });
       setFinishing(false);
       return;
     }
-    // Values typed in a field that is still focused must reach the server before the workout closes.
-    // If they cannot be saved, the user chooses: retry, discard them and continue, or cancel (then we do not close).
-    if (!(await flushOrConfirm())) {
+    try {
+      // Sets with nothing in them are dropped (one by one); sets with values stay as they are.
+      await removeEmptySets(workout.id);
+    } catch {
+      // The set the server refused is back on screen; nothing else was touched and the workout stays open.
+      toast({ title: t('activeWorkout.cannotFinish'), description: t('activeWorkout.actionFailed'), variant: 'destructive' });
       setFinishing(false);
       return;
     }
@@ -109,13 +108,11 @@ export function ActiveWorkoutPage() {
     if (deleting) return;
     setDeleting(true);
     setDeleteFailed(false);
-    leaving.current = true;
     try {
       // The store drops the queued set writes: the sets go away with the workout.
       await deleteWorkout(workout.id);
     } catch {
       // Nothing was removed: stay here with everything as it was, and let the user try again.
-      leaving.current = false;
       setDeleting(false);
       setDeleteFailed(true);
       toast({ title: t('emptyWorkout.deleteFailed'), variant: 'destructive' });
