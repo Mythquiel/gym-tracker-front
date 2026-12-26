@@ -15,8 +15,6 @@ import { formatDate, formatWeight } from '@/lib/utils';
 import {
   LineChart,
   Line,
-  AreaChart,
-  Area,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -48,7 +46,6 @@ export function ProgressPage() {
   const chartData = progressData?.dataPoints.map((point) => ({
     date: format(new Date(point.date), 'dd MMM'),
     weight: point.weight,
-    volume: point.volume,
     oneRepMax: point.oneRepMax,
   }));
 
@@ -155,43 +152,6 @@ export function ProgressPage() {
                         strokeWidth={2}
                       />
                     </LineChart>
-                  </ResponsiveContainer>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle>Volume</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <ResponsiveContainer width="100%" height={300}>
-                    <AreaChart data={chartData}>
-                      <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                      <XAxis
-                        dataKey="date"
-                        className="text-xs"
-                        tick={{ fill: 'hsl(var(--muted-foreground))' }}
-                      />
-                      <YAxis
-                        className="text-xs"
-                        tick={{ fill: 'hsl(var(--muted-foreground))' }}
-                      />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: 'hsl(var(--popover))',
-                          border: '1px solid hsl(var(--border))',
-                          borderRadius: '0.5rem',
-                        }}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="volume"
-                        stroke="hsl(var(--primary))"
-                        fill="hsl(var(--primary))"
-                        fillOpacity={0.3}
-                        name="Volume"
-                      />
-                    </AreaChart>
                   </ResponsiveContainer>
                 </CardContent>
               </Card>
