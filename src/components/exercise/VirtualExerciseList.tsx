@@ -54,14 +54,13 @@ export function VirtualExerciseList({
       ref={listRef}
       role="list"
       aria-label={label}
-      aria-rowcount={rowCount}
       style={{ height: virtualizer.getTotalSize(), position: 'relative' }}
     >
       {virtualizer.getVirtualItems().map((row) => (
         <div
           key={row.key}
           data-index={row.index}
-          role="presentation"
+          role="none"
           ref={virtualizer.measureElement}
           style={{
             position: 'absolute',
@@ -71,7 +70,7 @@ export function VirtualExerciseList({
             transform: `translateY(${row.start - scrollMargin}px)`,
           }}
         >
-          <div className="grid gap-3 pb-3" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+          <div role="none" className="grid gap-3 pb-3" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
             {items.slice(row.index * columns, row.index * columns + columns).map((exercise, i) => (
               <div
                 key={exercise.id}

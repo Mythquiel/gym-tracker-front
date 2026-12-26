@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo } from 'react';
+import { useDeferredValue, useEffect, useMemo } from 'react';
 import { useGymStore } from '@/store/useGymStore';
 import { useFavouriteExercises } from '@/hooks/useFavouriteExercises';
 import { isHiddenByPreferences, matchesFilters, type ExerciseFilters } from '@/lib/exerciseFilters';
@@ -15,13 +15,15 @@ interface Options {
   filters: ExerciseFilters;
   sort: ExerciseSort;
   segment: ExerciseSegment;
+  /** Called when the chosen section became empty and the list fell back to 'all', so the caller can reset its state. */
+  onSegmentFallback?: (segment: ExerciseSegment) => void;
 }
 
 /**
  * The exercises to show in the library or picker: preferences, search, filters and the chosen section
  * applied, then sorted. Also tells which sections exist (empty ones are hidden by the UI).
  */
-export function useExerciseList({ search, filters, sort, segment }: Options) {
+export function useExerciseList({ search, filters, sort, segment, onSegmentFallback }: Options) {
   const exercises = useGymStore((s) => s.exercises);
   const workouts = useGymStore((s) => s.workouts);
   const { hiddenBodyParts, hiddenEquipment, language } = useGymStore((s) => s.settings);
@@ -49,6 +51,10 @@ export function useExerciseList({ search, filters, sort, segment }: Options) {
     segment === 'favourites' && favouriteCount === 0 ? 'all'
     : segment === 'recent' && recentIds.size === 0 ? 'all'
     : segment;
+
+  useEffect(() => {
+    if (activeSegment !== segment) onSegmentFallback?.(activeSegment);
+  }, [activeSegment, segment, onSegmentFallback]);
 
   const items = useMemo(() => {
     const matchesSearch = createExerciseMatcher(deferredSearch);

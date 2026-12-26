@@ -41,10 +41,11 @@ function subscribe(listener: Listener): () => void {
   };
 }
 
-function toggle(id: string) {
+function update(id: string, mode: 'toggle' | 'remove') {
   const next = new Set(getSnapshot());
   if (next.has(id)) next.delete(id);
-  else next.add(id);
+  else if (mode === 'toggle') next.add(id);
+  else return;
   cache = next;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify([...next]));
@@ -53,6 +54,11 @@ function toggle(id: string) {
   }
   emit();
 }
+
+const toggle = (id: string) => update(id, 'toggle');
+
+/** Drop an id from the favourites (e.g. its exercise was deleted); does nothing if it is not there. */
+export const removeFavourite = (id: string) => update(id, 'remove');
 
 /** Favourite exercise ids, kept in localStorage and shared by every component that uses the hook. */
 export function useFavouriteExercises() {

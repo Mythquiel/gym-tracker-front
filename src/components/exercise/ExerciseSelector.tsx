@@ -43,6 +43,7 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
     filters,
     sort,
     segment,
+    onSegmentFallback: setSegment,
   });
   const activeFilterCount = countActiveFilters(filters);
 
