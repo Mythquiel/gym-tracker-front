@@ -1,18 +1,9 @@
-import { useState, useMemo, useCallback } from 'react';
-import { Card } from '@/components/ui/card';
+import { useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { Plus, Search, Trash2, X } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Plus, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useGymStore } from '@/store/useGymStore';
 import { Exercise } from '@/types';
-import {
-  translateMuscle,
-  translateDifficulty,
-  translateEquipment,
-  EQUIPMENT_FILTER_GROUPS,
-} from '@/lib/translations';
 import {
   Dialog,
   DialogContent,
@@ -31,71 +22,72 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/i18n/useTranslation';
-import { isHiddenByPreferences } from '@/lib/exerciseFilters';
-import { CardioBadge } from '@/components/exercise/CardioBadge';
-import { ExerciseSortSelect } from '@/components/exercise/ExerciseSortSelect';
-import { sortExercises, usageStats, useExerciseSort } from '@/lib/exerciseSort';
-import { TranslationKey } from '@/i18n/translations';
+import { useToast } from '@/hooks/use-toast';
+import type { TranslationKey } from '@/i18n/translations';
+import { useExerciseSort } from '@/lib/exerciseSort';
+import {
+  BODY_PART_OPTIONS,
+  countActiveFilters,
+  EMPTY_FILTERS,
+  QUICK_BODY_PARTS,
+  toggleInSet,
+  type ExerciseFilters,
+} from '@/lib/exerciseFilters';
+import { useExerciseList, type ExerciseSegment } from '@/hooks/useExerciseList';
+import { useScrollParent } from '@/hooks/useScrollParent';
+import { ExerciseCard } from '@/components/exercise/ExerciseCard';
+import { ExerciseFilterSheet } from '@/components/exercise/ExerciseFilterSheet';
+import { ExerciseSegments } from '@/components/exercise/ExerciseSegments';
+import { FilterChip } from '@/components/exercise/FilterChip';
+import { VirtualExerciseList } from '@/components/exercise/VirtualExerciseList';
 
-const BODY_PART_KEYS: { value: string; key: TranslationKey }[] = [
-  { value: 'chest', key: 'bodyPart.chest' },
-  { value: 'back', key: 'bodyPart.back' },
-  { value: 'shoulders', key: 'bodyPart.shoulders' },
-  { value: 'upper_arms', key: 'bodyPart.arms' },
-  { value: 'forearms', key: 'bodyPart.forearms' },
-  { value: 'upper_legs', key: 'bodyPart.legs' },
-  { value: 'glutes', key: 'bodyPart.glutes' },
-  { value: 'lower_legs', key: 'bodyPart.calves' },
-  { value: 'core', key: 'bodyPart.abs' },
-  { value: 'full_body', key: 'bodyPart.fullBody' },
-  { value: 'cardio', key: 'bodyPart.cardio' },
-];
-
-const DIFFICULTY_KEYS: { value: string; key: TranslationKey }[] = [
-  { value: 'beginner', key: 'difficulty.beginner' },
-  { value: 'intermediate', key: 'difficulty.intermediate' },
-  { value: 'advanced', key: 'difficulty.advanced' },
-];
-
-// Equipment filter options (without 'all')
-const EQUIPMENT_OPTIONS = EQUIPMENT_FILTER_GROUPS.filter(g => g.value !== 'all');
-
-function toggleInSet(set: Set<string>, value: string): Set<string> {
-  const next = new Set(set);
-  if (next.has(value)) next.delete(value);
-  else next.add(value);
-  return next;
+/** Cards per row: 1 on phones, 2 from `sm`, 3 from `lg` (same breakpoints as the old grid). */
+function useColumns(): number {
+  const [columns, setColumns] = useState(() => columnsFor(window.innerWidth));
+  useEffect(() => {
+    const update = () => setColumns(columnsFor(window.innerWidth));
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+  return columns;
 }
 
-function matchesEquipmentFilter(exercise: Exercise, selectedEquipment: Set<string>): boolean {
-  if (selectedEquipment.size === 0) return true;
+function columnsFor(width: number): number {
+  return width >= 1024 ? 3 : width >= 640 ? 2 : 1;
+}
 
-  const exerciseEquipment = exercise.equipment || [];
-
-  for (const filterValue of selectedEquipment) {
-    const group = EQUIPMENT_FILTER_GROUPS.find(g => g.value === filterValue);
-    if (!group) continue;
-
-    if (filterValue === 'none') {
-      if (exerciseEquipment.length === 0 || exerciseEquipment.every(e => e === 'none')) return true;
-    } else {
-      if (exerciseEquipment.some(eq => group.keys.includes(eq))) return true;
-    }
+/** "1 ćwiczenie", "2 ćwiczenia", "5 ćwiczeń" (Polish plural rules); English only has one/other. */
+function countKey(count: number, lang: 'pl' | 'en'): TranslationKey {
+  if (count === 1) return 'library.countOne';
+  if (lang === 'pl') {
+    const last = count % 10;
+    const lastTwo = count % 100;
+    if (last >= 2 && last <= 4 && !(lastTwo >= 12 && lastTwo <= 14)) return 'library.countFew';
   }
-  return false;
+  return 'library.countMany';
 }
+
+const MUSCLE_GROUP_OPTIONS = [
+  'Klatka piersiowa', 'Plecy', 'Ramiona', 'Nogi', 'Brzuch',
+  'Biceps', 'Triceps', 'Barki', 'Pośladki', 'Łydki',
+];
 
 export function ExerciseLibraryPage() {
-  const navigate = useNavigate();
-  const { exercises, workouts, addExercise, deleteExercise, settings } = useGymStore();
+  const { addExercise, deleteExercise, settings } = useGymStore();
+  const { toast } = useToast();
   const [sort, setSort] = useExerciseSort();
   const lang = settings.language;
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
-  const [selectedBodyParts, setSelectedBodyParts] = useState<Set<string>>(new Set());
-  const [selectedDifficulties, setSelectedDifficulties] = useState<Set<string>>(new Set());
-  const [selectedEquipment, setSelectedEquipment] = useState<Set<string>>(new Set());
+  const [filters, setFilters] = useState<ExerciseFilters>(EMPTY_FILTERS);
+  const [segment, setSegment] = useState<ExerciseSegment>('all');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+
+  const pageRef = useRef<HTMLDivElement>(null);
+  const listAnchorRef = useRef<HTMLDivElement>(null);
+  const scrollElement = useScrollParent(pageRef);
+  const columns = useColumns();
 
   const [newExercise, setNewExercise] = useState({
     name: '',
@@ -104,42 +96,46 @@ export function ExerciseLibraryPage() {
     description: '',
   });
 
-  const muscleGroupOptions = [
-    'Klatka piersiowa', 'Plecy', 'Ramiona', 'Nogi', 'Brzuch',
-    'Biceps', 'Triceps', 'Barki', 'Pośladki', 'Łydki',
-  ];
+  const { items, segment: activeSegment, favouriteCount, recentCount } = useExerciseList({
+    search,
+    filters,
+    sort,
+    segment,
+  });
 
-  const hasActiveFilters = selectedBodyParts.size > 0 || selectedDifficulties.size > 0 || selectedEquipment.size > 0;
+  const activeFilterCount = countActiveFilters(filters);
+  const { hiddenBodyParts } = settings;
+  const quickBodyParts = BODY_PART_OPTIONS.filter(
+    (o) => QUICK_BODY_PARTS.includes(o.value) && !hiddenBodyParts.includes(o.value)
+  );
 
-  const clearFilters = useCallback(() => {
-    setSelectedBodyParts(new Set());
-    setSelectedDifficulties(new Set());
-    setSelectedEquipment(new Set());
-  }, []);
+  // A new query/filter/sort starts at the first result instead of wherever the old list was scrolled to.
+  const queryKey = `${search}|${[...filters.bodyParts]}|${[...filters.equipment]}|${[...filters.difficulties]}|${sort}|${activeSegment}`;
+  const firstRender = useRef(true);
+  useLayoutEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    if (!scrollElement || !listAnchorRef.current) return;
+    const top =
+      listAnchorRef.current.getBoundingClientRect().top - scrollElement.getBoundingClientRect().top + scrollElement.scrollTop;
+    const target = Math.max(0, top - 120);
+    if (scrollElement.scrollTop > target) scrollElement.scrollTop = target;
+  }, [queryKey, scrollElement]);
 
-  const { hiddenBodyParts, hiddenEquipment } = settings;
+  const clearFilters = useCallback(() => setFilters(EMPTY_FILTERS), []);
 
-  const stats = useMemo(() => usageStats(workouts), [workouts]);
-
-  const filteredExercises = useMemo(() => {
-    const matching = exercises.filter((exercise) => {
-      if (isHiddenByPreferences(exercise, hiddenBodyParts, hiddenEquipment)) return false;
-
-      const searchLower = search.toLowerCase();
-      const matchesSearch = !search
-        || exercise.name.toLowerCase().includes(searchLower)
-        || (exercise.nameEn && exercise.nameEn.toLowerCase().includes(searchLower));
-      const GLUTE_MUSCLES = ['gluteus_maximus', 'gluteus_medius', 'gluteus_minimus'];
-      const matchesBodyPart = selectedBodyParts.size === 0
-        || (exercise.bodyPart && selectedBodyParts.has(exercise.bodyPart))
-        || (selectedBodyParts.has('cardio') && exercise.category === 'cardio')
-        || (selectedBodyParts.has('glutes') && exercise.muscleGroups.some(m => GLUTE_MUSCLES.includes(m)));
-      const matchesDifficulty = selectedDifficulties.size === 0 || (exercise.difficulty && selectedDifficulties.has(exercise.difficulty));
-      const matchesEquip = matchesEquipmentFilter(exercise, selectedEquipment);
-      return matchesSearch && matchesBodyPart && matchesDifficulty && matchesEquip;
-    });
-    return sortExercises(matching, sort, stats, lang);
-  }, [exercises, search, selectedBodyParts, selectedDifficulties, selectedEquipment, hiddenBodyParts, hiddenEquipment, sort, stats, lang]);
+  const handleDelete = useCallback(
+    async (exercise: Exercise) => {
+      try {
+        await deleteExercise(exercise.id);
+      } catch {
+        toast({ title: t('activeWorkout.actionFailed'), variant: 'destructive' });
+      }
+    },
+    [deleteExercise, toast, t]
+  );
 
   const handleAddExercise = async () => {
     if (newExercise.name && newExercise.muscleGroups.length > 0) {
@@ -159,13 +155,13 @@ export function ExerciseLibraryPage() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6">
-      <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl sm:text-3xl font-bold">{t('exerciseLibrary.title')}</h1>
+    <div ref={pageRef} className="mx-auto max-w-6xl">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-xl font-bold sm:text-3xl">{t('exerciseLibrary.title')}</h1>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
-            <Button size="lg" className="h-12 w-full sm:w-auto">
-              <Plus className="h-5 w-5 mr-2" />
+            <Button className="h-10">
+              <Plus className="h-4 w-4" aria-hidden="true" />
               {t('exerciseLibrary.addExercise')}
             </Button>
           </DialogTrigger>
@@ -190,7 +186,7 @@ export function ExerciseLibraryPage() {
                     setNewExercise((prev) => ({ ...prev, category: value }))
                   }
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="category">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -200,21 +196,20 @@ export function ExerciseLibraryPage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div>
-                <Label>{t('exerciseLibrary.muscleGroups')}</Label>
-                <div className="flex flex-wrap gap-2 mt-2">
-                  {muscleGroupOptions.map((muscle) => (
-                    <Badge
+              <fieldset>
+                <legend className="mb-2 text-sm font-medium leading-none">{t('exerciseLibrary.muscleGroups')}</legend>
+                <div className="flex flex-wrap gap-2">
+                  {MUSCLE_GROUP_OPTIONS.map((muscle) => (
+                    <FilterChip
                       key={muscle}
-                      variant={newExercise.muscleGroups.includes(muscle) ? 'default' : 'outline'}
-                      className="min-h-11 sm:min-h-0 cursor-pointer"
+                      pressed={newExercise.muscleGroups.includes(muscle)}
                       onClick={() => toggleMuscleGroup(muscle)}
                     >
                       {muscle}
-                    </Badge>
+                    </FilterChip>
                   ))}
                 </div>
-              </div>
+              </fieldset>
               <div>
                 <Label htmlFor="description">{t('exerciseLibrary.descriptionOptional')}</Label>
                 <Textarea
@@ -233,143 +228,118 @@ export function ExerciseLibraryPage() {
         </Dialog>
       </div>
 
-      <div className="flex flex-col gap-4">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-          <Input
-            placeholder={t('exerciseLibrary.searchPlaceholder')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-10 h-12 text-base"
-          />
-        </div>
-
-        <ExerciseSortSelect value={sort} onChange={setSort} className="h-12 w-full sm:w-72" />
-
-        {/* Filters — multi-select badges */}
-        <div className="flex flex-col gap-2.5">
-          <div className="flex gap-2 flex-wrap items-center">
-            <span className="text-sm text-muted-foreground w-14 flex-shrink-0">{t('exerciseLibrary.bodyPart')}</span>
-            {BODY_PART_KEYS.filter(bp => !hiddenBodyParts.includes(bp.value)).map((bp) => (
-              <Badge
-                key={bp.value}
-                variant={selectedBodyParts.has(bp.value) ? 'default' : 'outline'}
-                className="min-h-11 sm:min-h-0 cursor-pointer px-2.5 py-1 text-xs touch-manipulation"
-                onClick={() => setSelectedBodyParts(prev => toggleInSet(prev, bp.value))}
+      {/* Sticky: the search and the quick body part chips stay in reach while scrolling the list.
+          <main> has 1/1.5/2rem of padding and sticky offsets are measured inside it, so the bar pulls itself up by the
+          same amount (negative top) and pads its content back down; otherwise the list shows through above it. */}
+      <div className="sticky -top-4 z-20 -mx-4 space-y-2 border-b bg-background/95 px-4 pb-2 pt-4 backdrop-blur sm:-top-6 sm:-mx-6 sm:px-6 sm:pt-6 lg:-top-8 lg:-mx-8 lg:px-8 lg:pt-8">
+        <div className="flex gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input
+              type="text"
+              inputMode="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              autoCorrect="off"
+              aria-label={t('exerciseLibrary.searchPlaceholder')}
+              placeholder={t('exerciseLibrary.searchPlaceholder')}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="h-11 pl-10 pr-10 text-base"
+            />
+            {search && (
+              <button
+                type="button"
+                aria-label={t('library.clearSearch')}
+                onClick={() => setSearch('')}
+                className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                {t(bp.key)}
-              </Badge>
-            ))}
-          </div>
-          <div className="flex gap-2 flex-wrap items-center">
-            <span className="text-sm text-muted-foreground w-14 flex-shrink-0">{t('exerciseLibrary.equipment')}</span>
-            {EQUIPMENT_OPTIONS.filter(eq => !hiddenEquipment.includes(eq.value)).map((eq) => (
-              <Badge
-                key={eq.value}
-                variant={selectedEquipment.has(eq.value) ? 'default' : 'outline'}
-                className="min-h-11 sm:min-h-0 cursor-pointer px-2.5 py-1 text-xs touch-manipulation"
-                onClick={() => setSelectedEquipment(prev => toggleInSet(prev, eq.value))}
-              >
-                {eq.label}
-              </Badge>
-            ))}
-          </div>
-          <div className="flex gap-2 flex-wrap items-center">
-            <span className="text-sm text-muted-foreground w-14 flex-shrink-0">{t('exerciseLibrary.level')}</span>
-            {DIFFICULTY_KEYS.map((d) => (
-              <Badge
-                key={d.value}
-                variant={selectedDifficulties.has(d.value) ? 'default' : 'outline'}
-                className="min-h-11 sm:min-h-0 cursor-pointer px-2.5 py-1 text-xs touch-manipulation"
-                onClick={() => setSelectedDifficulties(prev => toggleInSet(prev, d.value))}
-              >
-                {t(d.key)}
-              </Badge>
-            ))}
-            {hasActiveFilters && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7 px-2 text-xs text-muted-foreground"
-                onClick={clearFilters}
-              >
-                <X className="h-3 w-3 mr-1" />
-                {t('exerciseLibrary.clearFilters')}
-              </Button>
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
             )}
           </div>
-        </div>
-      </div>
-
-      <p className="text-sm text-muted-foreground">
-        {filteredExercises.length} {t('exerciseLibrary.exerciseCount')}
-      </p>
-
-      <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-        {filteredExercises.map((exercise) => (
-          <Card
-            key={exercise.id}
-            className="overflow-hidden min-h-11 sm:min-h-0 cursor-pointer transition-shadow hover:shadow-lg"
-            onClick={() => navigate(`/exercises/${exercise.id}`)}
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11 shrink-0 gap-2 px-3"
+            aria-haspopup="dialog"
+            aria-label={activeFilterCount > 0 ? t('library.filtersAria', { count: activeFilterCount }) : t('library.filters')}
+            onClick={() => setFiltersOpen(true)}
           >
-            <div className="flex p-3 gap-3">
-              {exercise.imageUrl ? (
-                <img
-                  src={exercise.imageUrl}
-                  alt={exercise.name}
-                  className="w-16 h-16 rounded-lg object-cover flex-shrink-0 bg-muted"
-                  loading="lazy"
-                />
-              ) : (
-                <div className="w-16 h-16 rounded-lg bg-muted flex-shrink-0" />
-              )}
-              <div className="flex-1 min-w-0">
-                <h3 className="font-medium text-sm leading-tight line-clamp-2">{lang === 'en' && exercise.nameEn ? exercise.nameEn : exercise.name}</h3>
-                <div className="flex flex-wrap gap-1 mt-1.5">
-                  <CardioBadge exercise={exercise} className="text-[10px] px-1.5 py-0" />
-                  {exercise.muscleGroups.slice(0, 2).map((muscle) => (
-                    <Badge key={muscle} variant="secondary" className="text-[10px] px-1.5 py-0">
-                      {translateMuscle(muscle)}
-                    </Badge>
-                  ))}
-                  {exercise.muscleGroups.length > 2 && (
-                    <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
-                      +{exercise.muscleGroups.length - 2}
-                    </Badge>
-                  )}
-                </div>
-                <div className="flex gap-1 mt-1 text-[10px] text-muted-foreground">
-                  {exercise.equipment && exercise.equipment.length > 0 && exercise.equipment[0] !== 'none' && (
-                    <span>{translateEquipment(exercise.equipment[0])}</span>
-                  )}
-                  {exercise.difficulty && (
-                    <span>
-                      {exercise.equipment && exercise.equipment.length > 0 && exercise.equipment[0] !== 'none' ? ' · ' : ''}
-                      {translateDifficulty(exercise.difficulty)}
-                    </span>
-                  )}
-                </div>
-              </div>
-              {exercise.isCustom && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-6 w-6 flex-shrink-0"
-                  onClick={(e) => { e.stopPropagation(); deleteExercise(exercise.id); }}
-                >
-                  <Trash2 className="h-3 w-3" />
-                </Button>
-              )}
-            </div>
-          </Card>
-        ))}
+            <SlidersHorizontal aria-hidden="true" />
+            <span>{t('library.filters')}</span>
+            {activeFilterCount > 0 && (
+              <span
+                aria-hidden="true"
+                className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground"
+              >
+                {activeFilterCount}
+              </span>
+            )}
+          </Button>
+        </div>
+
+        <div
+          role="group"
+          aria-label={t('library.quickBodyParts')}
+          className="-mx-4 flex gap-2 overflow-x-auto overscroll-x-contain px-4 pb-1 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden"
+        >
+          {quickBodyParts.map((o) => (
+            <FilterChip
+              key={o.value}
+              pressed={filters.bodyParts.has(o.value)}
+              onClick={() => setFilters((f) => ({ ...f, bodyParts: toggleInSet(f.bodyParts, o.value) }))}
+            >
+              {t(o.key)}
+            </FilterChip>
+          ))}
+        </div>
       </div>
 
-      {filteredExercises.length === 0 && (
-        <div className="text-center py-12">
-          <p className="text-muted-foreground">{t('exerciseLibrary.noResults')}</p>
+      <div className="mt-3 space-y-3">
+        <ExerciseSegments
+          value={activeSegment}
+          onChange={setSegment}
+          favouriteCount={favouriteCount}
+          recentCount={recentCount}
+        />
+        <div ref={listAnchorRef} className="flex min-h-9 items-center justify-between gap-2">
+          <p className="text-sm text-muted-foreground" aria-live="polite">
+            {t(countKey(items.length, lang), { count: items.length })}
+          </p>
+          {activeFilterCount > 0 && (
+            <Button variant="ghost" size="sm" className="h-9 text-xs text-muted-foreground" onClick={clearFilters}>
+              <X className="h-3 w-3" aria-hidden="true" />
+              {t('exerciseLibrary.clearFilters')}
+            </Button>
+          )}
         </div>
-      )}
+
+        <VirtualExerciseList
+          items={items}
+          scrollElement={scrollElement}
+          columns={columns}
+          estimateSize={92}
+          label={t('library.exerciseList')}
+          renderItem={(exercise) => <ExerciseCard exercise={exercise} lang={lang} onDelete={handleDelete} />}
+        />
+
+        {items.length === 0 && (
+          <div className="py-12 text-center">
+            <p className="text-muted-foreground">{t('exerciseLibrary.noResults')}</p>
+          </div>
+        )}
+      </div>
+
+      <ExerciseFilterSheet
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        filters={filters}
+        onFiltersChange={setFilters}
+        sort={sort}
+        onSortChange={setSort}
+        resultCount={items.length}
+      />
     </div>
   );
 }

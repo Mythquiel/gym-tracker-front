@@ -1,20 +1,23 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Search, Info } from 'lucide-react';
+import { Plus, Search, Info, SlidersHorizontal, X } from 'lucide-react';
 import { useGymStore } from '@/store/useGymStore';
 import { Exercise } from '@/types';
-import { translateMuscle, translateEquipment, EQUIPMENT_FILTER_GROUPS } from '@/lib/translations';
+import { translateMuscle } from '@/lib/translations';
 import { useTranslation } from '@/i18n/useTranslation';
-import { TranslationKey } from '@/i18n/translations';
 import { ExerciseDetailDialog } from './ExerciseDetailDialog';
 import { CardioBadge } from './CardioBadge';
 import { ExerciseSortSelect } from './ExerciseSortSelect';
-import { sortExercises, usageStats, useExerciseSort } from '@/lib/exerciseSort';
-import { isHiddenByPreferences } from '@/lib/exerciseFilters';
+import { ExerciseFilterPanel } from './ExerciseFilterPanel';
+import { ExerciseSegments } from './ExerciseSegments';
+import { FavouriteButton } from './FavouriteButton';
+import { VirtualExerciseList } from './VirtualExerciseList';
+import { useExerciseSort } from '@/lib/exerciseSort';
+import { countActiveFilters, EMPTY_FILTERS, type ExerciseFilters } from '@/lib/exerciseFilters';
+import { useExerciseList, type ExerciseSegment } from '@/hooks/useExerciseList';
 
 interface ExerciseSelectorProps {
   onSelect: (exerciseId: string) => void;
@@ -22,80 +25,46 @@ interface ExerciseSelectorProps {
   variant?: 'button' | 'fab';
 }
 
-const BODY_PART_KEYS: { value: string; key: TranslationKey }[] = [
-  { value: 'all', key: 'bodyPart.all' },
-  { value: 'chest', key: 'bodyPart.chest' },
-  { value: 'back', key: 'bodyPart.back' },
-  { value: 'shoulders', key: 'bodyPart.shoulders' },
-  { value: 'upper_arms', key: 'bodyPart.arms' },
-  { value: 'forearms', key: 'bodyPart.forearms' },
-  { value: 'upper_legs', key: 'bodyPart.legs' },
-  { value: 'glutes', key: 'bodyPart.glutes' },
-  { value: 'lower_legs', key: 'bodyPart.calves' },
-  { value: 'core', key: 'bodyPart.abs' },
-  { value: 'full_body', key: 'bodyPart.fullBody' },
-  { value: 'cardio', key: 'bodyPart.cardio' },
-];
-
 export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: ExerciseSelectorProps) {
-  const { exercises, workouts, settings } = useGymStore();
+  const lang = useGymStore((s) => s.settings.language);
   const [sort, setSort] = useExerciseSort();
-  const lang = settings.language;
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [selectedBodyPart, setSelectedBodyPart] = useState<string>('all');
-  const [selectedEquipment, setSelectedEquipment] = useState<string>('all');
+  const [filters, setFilters] = useState<ExerciseFilters>(EMPTY_FILTERS);
+  const [segment, setSegment] = useState<ExerciseSegment>('all');
+  const [panelOpen, setPanelOpen] = useState(false);
   const [detailExercise, setDetailExercise] = useState<Exercise | null>(null);
+  // The element that scrolls the list; set as a callback ref because the dialog content mounts only while open.
+  const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null);
 
-  const categories: { value: string; key: TranslationKey }[] = [
-    { value: 'all', key: 'bodyPart.all' },
-    { value: 'strength', key: 'category.strength' },
-    { value: 'cardio', key: 'category.cardio' },
-    { value: 'flexibility', key: 'category.stretching' },
-  ];
-
-  const { hiddenBodyParts, hiddenEquipment } = settings;
-
-  const visibleBodyParts = BODY_PART_KEYS.filter(bp => bp.value === 'all' || !hiddenBodyParts.includes(bp.value));
-  const visibleEquipment = EQUIPMENT_FILTER_GROUPS.filter(eq => eq.value === 'all' || !hiddenEquipment.includes(eq.value));
-
-  const filteredUnsorted = exercises.filter((exercise) => {
-    if (isHiddenByPreferences(exercise, hiddenBodyParts, hiddenEquipment)) return false;
-
-    const searchLower = search.toLowerCase();
-    const matchesName = exercise.name.toLowerCase().includes(searchLower);
-    const matchesNameEn = exercise.nameEn?.toLowerCase().includes(searchLower) ?? false;
-    const matchesMuscleGroups = exercise.muscleGroups.some(muscle =>
-      translateMuscle(muscle).toLowerCase().includes(searchLower)
-    );
-    const matchesSearch = search === '' || matchesName || matchesNameEn || matchesMuscleGroups;
-    const matchesCategory = selectedCategory === 'all' || exercise.category === selectedCategory;
-    const GLUTE_MUSCLES = ['gluteus_maximus', 'gluteus_medius', 'gluteus_minimus'];
-    const matchesBodyPart = selectedBodyPart === 'all'
-      || exercise.bodyPart === selectedBodyPart
-      || (selectedBodyPart === 'cardio' && exercise.category === 'cardio')
-      || (selectedBodyPart === 'glutes' && exercise.muscleGroups.some(m => GLUTE_MUSCLES.includes(m)));
-    const matchesEquip = selectedEquipment === 'all' || (() => {
-      const group = EQUIPMENT_FILTER_GROUPS.find(g => g.value === selectedEquipment);
-      if (!group) return true;
-      const eq = exercise.equipment || [];
-      if (selectedEquipment === 'none') return eq.length === 0 || eq.every(e => e === 'none');
-      return eq.some(e => group.keys.includes(e));
-    })();
-    return matchesSearch && matchesCategory && matchesBodyPart && matchesEquip;
+  const { items, segment: activeSegment, favouriteCount, recentCount } = useExerciseList({
+    search,
+    filters,
+    sort,
+    segment,
   });
+  const activeFilterCount = countActiveFilters(filters);
 
-  const stats = useMemo(() => usageStats(workouts), [workouts]);
-  const filteredExercises = useMemo(
-    () => sortExercises(filteredUnsorted, sort, stats, lang),
-    [filteredUnsorted, sort, stats, lang]
-  );
+  // A different query starts from the first result.
+  useEffect(() => {
+    if (scrollElement) scrollElement.scrollTop = 0;
+  }, [scrollElement, search, filters, segment, sort]);
+
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (!next) {
+      // Every opening starts from the whole list, not from the previous search.
+      setSearch('');
+      setFilters(EMPTY_FILTERS);
+      setSegment('all');
+      setPanelOpen(false);
+    }
+  };
 
   const handleSelect = (exercise: Exercise) => {
     onSelect(exercise.id);
-    setOpen(false);
+    handleOpenChange(false);
   };
 
   const defaultTrigger = variant === 'fab' ? (
@@ -111,124 +80,160 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
 
   return (
     <>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogTrigger asChild>
           {trigger || defaultTrigger}
         </DialogTrigger>
-        <DialogContent className="flex max-w-2xl flex-col gap-3 overflow-hidden">
+        {/* A fixed height keeps the dialog from jumping while the result count changes as you type. */}
+        <DialogContent className="flex h-[48rem] max-w-2xl flex-col gap-3 overflow-hidden">
           <DialogHeader className="shrink-0">
             <DialogTitle>{t('exerciseSelector.title')}</DialogTitle>
           </DialogHeader>
 
-          {/* One bounded scroll area (flex + min-h-0): on iOS this scrolls the list instead of the page behind it. */}
-          <div className="-mx-1 min-h-0 flex-1 touch-pan-y space-y-4 overflow-y-auto overscroll-contain px-1 [-webkit-overflow-scrolling:touch]">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder={t('exerciseSelector.searchPlaceholder')}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 h-11"
-              />
+          <div className="shrink-0 space-y-2">
+            <div className="flex gap-2">
+              <div className="relative min-w-0 flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <Input
+                  type="text"
+                  inputMode="search"
+                  enterKeyHint="search"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  aria-label={t('exerciseSelector.searchPlaceholder')}
+                  placeholder={t('exerciseSelector.searchPlaceholder')}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="h-11 pl-9 pr-10"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    aria-label={t('library.clearSearch')}
+                    onClick={() => setSearch('')}
+                    className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 shrink-0 gap-2 px-3"
+                aria-expanded={panelOpen}
+                aria-controls="picker-filters"
+                aria-label={activeFilterCount > 0 ? t('library.filtersAria', { count: activeFilterCount }) : t('library.filters')}
+                onClick={() => setPanelOpen((v) => !v)}
+              >
+                <SlidersHorizontal aria-hidden="true" />
+                <span className="hidden sm:inline">{t('library.filters')}</span>
+                {activeFilterCount > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground"
+                  >
+                    {activeFilterCount}
+                  </span>
+                )}
+              </Button>
             </div>
 
-            <ExerciseSortSelect value={sort} onChange={setSort} className="h-11" />
+            {panelOpen && (
+              <div
+                id="picker-filters"
+                className="max-h-[40dvh] touch-pan-y space-y-4 overflow-y-auto overscroll-contain rounded-lg border bg-muted/30 p-3 [-webkit-overflow-scrolling:touch]"
+              >
+                <ExerciseSortSelect value={sort} onChange={setSort} className="h-11 w-full" />
+                <ExerciseFilterPanel filters={filters} onChange={setFilters} showCategory />
+                {activeFilterCount > 0 && (
+                  <Button type="button" variant="ghost" size="sm" className="h-9" onClick={() => setFilters(EMPTY_FILTERS)}>
+                    <X className="h-3 w-3" aria-hidden="true" />
+                    {t('library.clearAll')}
+                  </Button>
+                )}
+              </div>
+            )}
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 [&>div]:min-w-0 [&>div:last-child]:col-span-2 sm:[&>div:last-child]:col-span-1">
-              <div>
-                <p className="text-sm font-medium mb-2 text-muted-foreground">{t('exerciseSelector.bodyPart')}</p>
-                <Select value={selectedBodyPart} onValueChange={setSelectedBodyPart}>
-                  <SelectTrigger className="h-11">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {visibleBodyParts.map((bp) => (
-                      <SelectItem key={bp.value} value={bp.value}>{t(bp.key)}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <p className="text-sm font-medium mb-2 text-muted-foreground">{t('exerciseSelector.equipment')}</p>
-                <Select value={selectedEquipment} onValueChange={setSelectedEquipment}>
-                  <SelectTrigger className="h-11">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {visibleEquipment.map((eq) => (
-                      <SelectItem key={eq.value} value={eq.value}>{eq.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <p className="text-sm font-medium mb-2 text-muted-foreground">{t('exerciseSelector.type')}</p>
-                <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-                  <SelectTrigger className="h-11">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {categories.map((category) => (
-                      <SelectItem key={category.value} value={category.value}>{t(category.key)}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
+            <ExerciseSegments
+              value={activeSegment}
+              onChange={setSegment}
+              favouriteCount={favouriteCount}
+              recentCount={recentCount}
+            />
+          </div>
 
-            <div>
-              <div className="space-y-2">
-                {filteredExercises.length === 0 ? (
-                  <p className="text-center text-muted-foreground py-8">{t('exerciseSelector.noResults')}</p>
-                ) : (
-                  filteredExercises.map((exercise) => (
-                    <div
-                      key={exercise.id}
-                      className="flex items-center gap-2"
-                    >
+          {/* The one bounded scroll area (flex + min-h-0): on iOS this scrolls the list instead of the page behind it. */}
+          <div
+            ref={setScrollElement}
+            className="-mx-1 min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-1 [-webkit-overflow-scrolling:touch]"
+          >
+            {items.length === 0 ? (
+              <p className="py-8 text-center text-muted-foreground">{t('exerciseSelector.noResults')}</p>
+            ) : (
+              <VirtualExerciseList
+                items={items}
+                scrollElement={scrollElement}
+                estimateSize={76}
+                label={t('library.exerciseList')}
+                renderItem={(exercise) => {
+                  const name = lang === 'en' && exercise.nameEn ? exercise.nameEn : exercise.name;
+                  return (
+                    <div className="flex items-stretch gap-1">
                       <button
+                        type="button"
                         onClick={() => handleSelect(exercise)}
-                        className="min-w-0 flex-1 text-left p-3 rounded-lg border hover:bg-accent transition-colors"
+                        className="min-w-0 flex-1 touch-manipulation rounded-lg border p-3 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <div className="flex gap-3">
                           {exercise.imageUrl && (
                             <img
                               src={exercise.imageUrl}
-                              alt={exercise.name}
-                              className="w-12 h-12 rounded object-cover flex-shrink-0 bg-muted"
+                              alt=""
+                              width={48}
+                              height={48}
+                              className="h-12 w-12 flex-shrink-0 rounded bg-muted object-cover"
                               loading="lazy"
+                              decoding="async"
                             />
                           )}
-                          <div className="flex-1 min-w-0">
-                            <div className="font-medium text-sm">{lang === 'en' && exercise.nameEn ? exercise.nameEn : exercise.name}</div>
-                            <div className="flex flex-wrap gap-1 mt-1">
-                              <CardioBadge exercise={exercise} className="text-[10px] px-1.5 py-0" />
-                              {exercise.muscleGroups.slice(0, 3).map((muscle) => (
-                                <Badge key={muscle} variant="secondary" className="text-[10px] px-1.5 py-0">
+                          <div className="min-w-0 flex-1">
+                            <div className="text-sm font-medium">{name}</div>
+                            <div className="mt-1 flex flex-wrap gap-1">
+                              <CardioBadge exercise={exercise} className="px-1.5 py-0 text-[10px]" />
+                              {exercise.muscleGroups.slice(0, 1).map((muscle) => (
+                                <Badge key={muscle} variant="secondary" className="px-1.5 py-0 text-[10px]">
                                   {translateMuscle(muscle)}
                                 </Badge>
                               ))}
+                              {exercise.muscleGroups.length > 1 && (
+                                <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
+                                  +{exercise.muscleGroups.length - 1}
+                                </Badge>
+                              )}
                             </div>
                           </div>
                         </div>
                       </button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-10 w-10 flex-shrink-0"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDetailExercise(exercise);
-                        }}
-                        title={t('exerciseDetail.description')}
-                      >
-                        <Info className="h-4 w-4 text-muted-foreground" />
-                      </Button>
+                      <div className="flex shrink-0 flex-col justify-center">
+                        <FavouriteButton exerciseId={exercise.id} name={name} />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-11 w-11 flex-shrink-0 focus-visible:ring-2"
+                          onClick={() => setDetailExercise(exercise)}
+                          aria-label={`${t('exerciseDetail.description')}: ${name}`}
+                          title={t('exerciseDetail.description')}
+                        >
+                          <Info className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                        </Button>
+                      </div>
                     </div>
-                  ))
-                )}
-              </div>
-            </div>
+                  );
+                }}
+              />
+            )}
           </div>
         </DialogContent>
       </Dialog>
