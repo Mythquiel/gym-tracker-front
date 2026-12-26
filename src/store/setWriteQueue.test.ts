@@ -348,6 +348,40 @@ describe('drop (deleted sets)', () => {
     expect(queue.getStatus()).toEqual({ pending: 0, inFlight: 0, failed: 0 });
   });
 
+  it('aborts the orphaned request and a later write for the same id waits until it is really over', async () => {
+    let aborted = false;
+    const q2calls: Call[] = [];
+    let active = 0; let overlap = false;
+    const q = createWriteQueue<Payload>({
+      debounceMs: 400,
+      send: (id, payload, { signal }) => {
+        active++; if (active > 1) overlap = true;
+        signal.addEventListener('abort', () => { aborted = true; });
+        return new Promise<void>((resolve, reject) => {
+          q2calls.push({ id, payload, resolve: () => { active--; resolve(); }, reject: (e) => { active--; reject(e); } });
+        });
+      },
+    });
+    q.enqueue('s1', { weight: 30 });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(q2calls).toHaveLength(1);
+    q.drop(['s1']); // the set was deleted while its PUT is on the wire
+    expect(aborted).toBe(true);
+    // ... the delete was rolled back and the user edits the set again
+    q.enqueue('s1', { reps: 5 });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(q2calls).toHaveLength(1); // still waiting for the orphan
+    expect(q.getStatus()).toEqual({ pending: 0, inFlight: 1, failed: 0 });
+    q2calls[0].reject(Object.assign(new Error('canceled'), { code: 'ERR_CANCELED' }));
+    await settle();
+    expect(q2calls).toHaveLength(2);
+    expect(q2calls[1].payload).toEqual({ reps: 5 });
+    q2calls[1].resolve();
+    await settle();
+    expect(overlap).toBe(false);
+    expect(q.getStatus()).toEqual({ pending: 0, inFlight: 0, failed: 0 });
+  });
+
   it('only drops the given sets', async () => {
     const { queue, calls } = setup();
     queue.enqueue('s1', { weight: 30 });

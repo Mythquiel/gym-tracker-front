@@ -73,6 +73,9 @@ interface Entry<T> {
   /** Bumped by drop() so a running request knows nobody cares about its outcome any more. */
   generation: number;
   waiters: Array<() => void>;
+  /** Settles when the request currently on the wire (if any) is over, whatever the outcome. */
+  attemptDone: Promise<void> | null;
+  abortAttempt: (() => void) | null;
 }
 
 export function createWriteQueue<T extends object>(options: WriteQueueOptions<T>) {
@@ -87,6 +90,11 @@ export function createWriteQueue<T extends object>(options: WriteQueueOptions<T>
   } = options;
 
   const entries = new Map<string, Entry<T>>();
+  /**
+   * Requests of dropped ids that may still be on the wire. A later write for the same id waits for them,
+   * so "one request in flight per id" also holds across a drop.
+   */
+  const orphans = new Map<string, Promise<void>>();
   let lastStatus: SyncStatus = { pending: 0, inFlight: 0, failed: 0 };
 
   function computeStatus(): SyncStatus {
@@ -116,13 +124,19 @@ export function createWriteQueue<T extends object>(options: WriteQueueOptions<T>
 
   const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-  async function attempt(id: string, payload: Partial<T>): Promise<void> {
+  async function attempt(e: Entry<T>, id: string, payload: Partial<T>): Promise<void> {
     const controller = new AbortController();
     const timer = requestTimeoutMs > 0 ? setTimeout(() => controller.abort(), requestTimeoutMs) : null;
+    let release!: () => void;
+    e.attemptDone = new Promise<void>((resolve) => { release = resolve; });
+    e.abortAttempt = () => controller.abort();
     try {
       await send(id, payload, { signal: controller.signal });
     } finally {
       if (timer) clearTimeout(timer);
+      e.attemptDone = null;
+      e.abortAttempt = null;
+      release();
     }
   }
 
@@ -141,9 +155,15 @@ export function createWriteQueue<T extends object>(options: WriteQueueOptions<T>
     notify();
 
     try {
+      // The id was dropped while a request was still on the wire: let that one finish first.
+      const orphan = orphans.get(id);
+      if (orphan) {
+        await orphan;
+        if (!current()) return;
+      }
       for (let retry = 0; ; retry++) {
         try {
-          await attempt(id, e.sending!);
+          await attempt(e, id, e.sending!);
           break; // saved
         } catch (error) {
           if (!current()) return; // dropped meanwhile; the outcome does not matter
@@ -198,7 +218,7 @@ export function createWriteQueue<T extends object>(options: WriteQueueOptions<T>
   function enqueue(id: string, updates: Partial<T>) {
     let e = entries.get(id);
     if (!e) {
-      e = { pending: null, sending: null, inFlight: false, failed: false, error: undefined, timer: null, generation: 0, waiters: [] };
+      e = { pending: null, sending: null, inFlight: false, failed: false, error: undefined, timer: null, generation: 0, waiters: [], attemptDone: null, abortAttempt: null };
       entries.set(id, e);
     }
     e.pending = { ...e.pending, ...updates };
@@ -255,6 +275,13 @@ export function createWriteQueue<T extends object>(options: WriteQueueOptions<T>
       if (e.timer) clearTimeout(e.timer);
       e.timer = null;
       e.generation++;
+      if (e.attemptDone) {
+        // Cancel what we can; the next write for this id still waits until the request is really over.
+        const done = e.attemptDone;
+        e.abortAttempt?.();
+        const tombstone = done.then(() => { if (orphans.get(id) === tombstone) orphans.delete(id); });
+        orphans.set(id, tombstone);
+      }
       e.pending = null;
       e.sending = null;
       e.inFlight = false;
