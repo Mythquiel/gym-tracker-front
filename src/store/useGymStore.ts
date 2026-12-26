@@ -169,7 +169,18 @@ export const useGymStore = create<GymState>()(
     // Data fetching
     fetchWorkouts: async () => {
       try {
-        const { workouts } = await workoutApi.list(0, WORKOUT_PAGE_SIZE);
+        // One big first page keeps the common case to a single request; the rest (if any) is fetched in parallel.
+        const first = await workoutApi.list(0, WORKOUT_PAGE_SIZE);
+        let workouts = first.workouts;
+        if (first.totalPages > 1) {
+          const rest = await Promise.all(
+            Array.from({ length: first.totalPages - 1 }, (_, i) => workoutApi.list(i + 1, WORKOUT_PAGE_SIZE)),
+          );
+          // A workout created while paging can shift a page; keep each id once.
+          const byId = new Map(workouts.map((w) => [w.id, w]));
+          for (const page of rest) for (const w of page.workouts) if (!byId.has(w.id)) byId.set(w.id, w);
+          workouts = [...byId.values()];
+        }
         set({ workouts });
       } catch (err: any) {
         set({ error: err.message });
