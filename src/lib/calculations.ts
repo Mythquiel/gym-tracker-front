@@ -1,6 +1,5 @@
 import { Workout, Set, PersonalRecord, WorkoutStats, ExerciseProgress } from '@/types';
-import { differenceInDays, startOfWeek, endOfWeek, parseISO } from 'date-fns';
-import { subMonths, startOfDay, differenceInCalendarDays } from 'date-fns';
+import { differenceInCalendarDays, differenceInDays, startOfDay, startOfWeek, endOfWeek, parseISO, subMonths } from 'date-fns';
 import type { Exercise } from '@/types';
 
 /**
@@ -87,31 +86,30 @@ export function calculateWorkoutStats(workouts: Workout[]): WorkoutStats {
     .map(w => parseISO(w.date))
     .sort((a, b) => b.getTime() - a.getTime()); // Most recent first
 
-  let currentStreak = 0;
-  let longestStreak = 0;
-  let tempStreak = 0;
-  let lastDate: Date | null = null;
+  // Streaks are counted in calendar days; several workouts on one day count once.
+  // (No `new Set` here: this file imports the `Set` workout type, which shadows the global.)
+  const uniqueDays = sortedDates
+    .map(d => startOfDay(d).getTime())
+    .sort((a, b) => b - a) // Most recent first
+    .filter((day, i, all) => i === 0 || day !== all[i - 1]);
 
-  sortedDates.forEach(date => {
-    if (!lastDate) {
-      tempStreak = 1;
-      currentStreak = 1;
-    } else {
-      const daysDiff = differenceInDays(lastDate, date);
-      if (daysDiff === 1) {
-        tempStreak++;
-        if (lastDate.getTime() === sortedDates[0].getTime() ||
-            differenceInDays(new Date(), lastDate) <= 1) {
-          currentStreak = tempStreak;
-        }
-      } else {
-        longestStreak = Math.max(longestStreak, tempStreak);
-        tempStreak = 1;
-      }
-    }
-    lastDate = date;
+  let longestStreak = 0;
+  let run = 0;
+  let currentStreak = 0;
+  uniqueDays.forEach((day, i) => {
+    run = i > 0 && differenceInCalendarDays(uniqueDays[i - 1], day) === 1 ? run + 1 : 1;
+    longestStreak = Math.max(longestStreak, run);
   });
-  longestStreak = Math.max(longestStreak, tempStreak);
+  // The current streak is alive only if the latest workout was today or yesterday; otherwise it is 0.
+  if (uniqueDays.length > 0 && differenceInCalendarDays(new Date(), uniqueDays[0]) <= 1) {
+    currentStreak = 1;
+    while (
+      currentStreak < uniqueDays.length &&
+      differenceInCalendarDays(uniqueDays[currentStreak - 1], uniqueDays[currentStreak]) === 1
+    ) {
+      currentStreak++;
+    }
+  }
 
   // Most frequent exercises
   const exerciseCount = new Map<string, { name: string; count: number }>();
