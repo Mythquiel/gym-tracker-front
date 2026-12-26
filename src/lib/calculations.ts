@@ -252,7 +252,7 @@ export function getExerciseSessions(
   const sessions: ExerciseSession[] = [];
 
   workouts
-    .filter(w => w.completed && w.exercises.some(e => e.exerciseId === exerciseId))
+    .filter(w => countsAsWorkout(w) && w.exercises.some(e => e.exerciseId === exerciseId))
     .sort(compareSessions)
     .forEach(workout => {
       workout.exercises

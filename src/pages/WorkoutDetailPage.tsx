@@ -22,6 +22,7 @@ import { formatDistanceKm } from '@/lib/exerciseFlags';
 import { CardioBadge } from '@/components/exercise/CardioBadge';
 import { translateMuscle } from '@/lib/translations';
 import { useTranslation } from '@/i18n/useTranslation';
+import { countsAsWorkout } from '@/lib/sets';
 
 export function WorkoutDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -47,7 +48,7 @@ export function WorkoutDetailPage() {
   );
 
   const body = bodyDataFromSettings(settings);
-  const showCalories = workout.completed && body !== null;
+  const showCalories = countsAsWorkout(workout) && body !== null;
   const kcal = showCalories ? estimateWorkoutCalories(workout, body) : null;
   // A very short workout rounds down to 0; say so instead of hiding the figure.
   const kcalText = kcal === null ? '—' : kcal === 0 ? '< 5 kcal' : t('calories.approx', { kcal });
