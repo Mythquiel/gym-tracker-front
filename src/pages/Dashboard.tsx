@@ -1,35 +1,52 @@
-import { Button } from '@/components/ui/button';
-import { Plus } from 'lucide-react';
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { StatsOverview } from '@/components/dashboard/StatsOverview';
-import { RecentWorkouts } from '@/components/dashboard/RecentWorkouts';
-import { WeeklyActivityChart } from '@/components/dashboard/WeeklyActivityChart';
-import { PersonalRecordsWidget } from '@/components/dashboard/PersonalRecordsWidget';
+import { useGymStore } from '@/store/useGymStore';
 import { useTranslation } from '@/i18n/useTranslation';
+import { DashboardGreeting } from '@/components/dashboard/DashboardGreeting';
+import { StartWorkoutCta } from '@/components/dashboard/StartWorkoutCta';
+import { WeeklyGoalCard } from '@/components/dashboard/WeeklyGoalCard';
+import { LastWorkoutCard } from '@/components/dashboard/LastWorkoutCard';
+import { FirstWorkoutCard } from '@/components/dashboard/FirstWorkoutCard';
+import { PersonalRecordsWidget } from '@/components/dashboard/PersonalRecordsWidget';
+import { WeeklyActivityChart } from '@/components/dashboard/WeeklyActivityChart';
+import { findPersonalRecords } from '@/lib/calculations';
+import { findLastCompletedWorkout, findUnfinishedWorkout } from '@/components/dashboard/dashboardUtils';
 
 export function Dashboard() {
+  const workouts = useGymStore((s) => s.workouts);
   const { t } = useTranslation();
+  const unfinished = useMemo(() => findUnfinishedWorkout(workouts), [workouts]);
+  const last = useMemo(() => findLastCompletedWorkout(workouts), [workouts]);
+  const hasRecords = useMemo(() => findPersonalRecords(workouts).length > 0, [workouts]);
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <h1 className="text-2xl sm:text-3xl font-bold">Dashboard</h1>
-        <Button asChild size="lg" className="w-full sm:w-auto h-12">
-          <Link to="/workouts/new">
-            <Plus className="h-5 w-5 mr-2" />
-            {t('dashboard.newWorkout')}
-          </Link>
-        </Button>
-      </div>
+    <div className="mx-auto max-w-5xl space-y-6">
+      <DashboardGreeting />
 
-      <StatsOverview />
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <RecentWorkouts />
-        <PersonalRecordsWidget />
-      </div>
-
-      <WeeklyActivityChart />
+      {!last ? (
+        // New account: no zeros, no empty chart - just a way in.
+        <div className="mx-auto max-w-2xl space-y-4 lg:mx-0">
+          <FirstWorkoutCard />
+          <StartWorkoutCta unfinished={unfinished} />
+          <p className="text-center text-sm text-muted-foreground">
+            <Link to="/settings" className="underline-offset-4 hover:underline">{t('dashboard.firstHint')}</Link>
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+            <div className="min-w-0 space-y-4">
+              <WeeklyGoalCard />
+              <StartWorkoutCta unfinished={unfinished} />
+            </div>
+            <LastWorkoutCard workout={last} />
+          </div>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+            {hasRecords && <div className="min-w-0 lg:col-span-2"><PersonalRecordsWidget /></div>}
+            <div className={hasRecords ? 'min-w-0 lg:col-span-3' : 'min-w-0 lg:col-span-5'}><WeeklyActivityChart /></div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
