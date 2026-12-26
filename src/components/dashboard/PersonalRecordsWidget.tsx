@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { parseISO } from 'date-fns';
 import { Trophy } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -15,7 +16,7 @@ export function PersonalRecordsWidget() {
 
   // Latest records first.
   const records = useMemo(
-    () => getPersonalRecords().sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 5),
+    () => getPersonalRecords().sort((a, b) => parseISO(b.date).getTime() - parseISO(a.date).getTime()).slice(0, 5),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [workouts],
   );
@@ -42,7 +43,7 @@ export function PersonalRecordsWidget() {
               <div className="min-w-0">
                 <p className="truncate font-medium">{record.exerciseName}</p>
                 <p className="text-xs text-muted-foreground">
-                  {new Date(record.date).toLocaleDateString(dateLocale(lang), { day: 'numeric', month: 'short', year: 'numeric' })}
+                  {parseISO(record.date).toLocaleDateString(dateLocale(lang), { day: 'numeric', month: 'short', year: 'numeric' })}
                 </p>
               </div>
               <p className="shrink-0 font-heading text-xl font-bold tabular-nums text-record">

@@ -4,7 +4,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { useGymStore } from '@/store/useGymStore';
 import { useTranslation } from '@/i18n/useTranslation';
 import { cn } from '@/lib/utils';
-import { getWeekProgress, getWeeklyGoal } from '@/lib/weeklyGoal';
+import { useAuth } from '@/auth/AuthContext';
+import { getWeekProgress, useWeeklyGoal } from '@/lib/weeklyGoal';
 import { dateLocale } from './dashboardUtils';
 
 /** The single most important element of the dashboard (hence the only gradient): progress towards the weekly goal. */
@@ -12,7 +13,8 @@ export function WeeklyGoalCard() {
   const workouts = useGymStore((s) => s.workouts);
   const weekStartsOn = useGymStore((s) => s.settings.firstDayOfWeek);
   const { t, lang } = useTranslation();
-  const goal = getWeeklyGoal();
+  const { user } = useAuth();
+  const [goal] = useWeeklyGoal(user?.id);
   const { done, days } = useMemo(() => getWeekProgress(workouts, weekStartsOn === 0 ? 0 : 1), [workouts, weekStartsOn]);
   const reached = done >= goal;
   const locale = dateLocale(lang);

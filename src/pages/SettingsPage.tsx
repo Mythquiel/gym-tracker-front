@@ -21,7 +21,7 @@ import { authApi } from '@/api/authService';
 import { useTranslation } from '@/i18n/useTranslation';
 import { TranslationKey } from '@/i18n/translations';
 import { EQUIPMENT_FILTER_GROUPS } from '@/lib/translations';
-import { getWeeklyGoal, setWeeklyGoal } from '@/lib/weeklyGoal';
+import { useWeeklyGoal } from '@/lib/weeklyGoal';
 
 const BODY_PART_KEYS: { value: string; key: TranslationKey }[] = [
   { value: 'chest', key: 'bodyPart.chest' },
@@ -322,7 +322,8 @@ function PreferencesCard() {
 
 function WeeklyGoalCard() {
   const { t } = useTranslation();
-  const [goal, setGoal] = useState(getWeeklyGoal);
+  const { user } = useAuth();
+  const [goal, setGoal] = useWeeklyGoal(user?.id);
 
   return (
     <Card>
@@ -335,7 +336,7 @@ function WeeklyGoalCard() {
             <Label htmlFor="weekly-goal">{t('settings.weeklyGoal')}</Label>
             <p className="text-sm text-muted-foreground">{t('settings.weeklyGoalDesc')}</p>
           </div>
-          <Select value={String(goal)} onValueChange={(value) => setGoal(setWeeklyGoal(parseInt(value, 10)))}>
+          <Select value={String(goal)} onValueChange={(value) => setGoal(parseInt(value, 10))}>
             <SelectTrigger id="weekly-goal" className="w-32">
               <SelectValue />
             </SelectTrigger>

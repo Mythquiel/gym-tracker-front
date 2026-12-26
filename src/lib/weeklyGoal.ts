@@ -1,18 +1,26 @@
+import { useEffect, useState } from 'react';
 import { addDays, isSameDay, parseISO, startOfWeek } from 'date-fns';
 import type { Workout } from '@/types';
 
-/** Weekly workout goal (1-7), kept on the device only - there is no backend field for it. */
+/**
+ * Weekly workout goal (1-7), kept on the device only - there is no backend field for it.
+ * Stored per user (`gym-weekly-goal:<userId>`) so accounts sharing a device do not share a goal;
+ * the old global key is still read as a fallback so existing goals carry over.
+ */
 export const WEEKLY_GOAL_KEY = 'gym-weekly-goal';
 export const DEFAULT_WEEKLY_GOAL = 3;
+export const WEEKLY_GOAL_EVENT = 'gym-weekly-goal-change';
+
+const keyFor = (userId?: string | null) => (userId ? `${WEEKLY_GOAL_KEY}:${userId}` : WEEKLY_GOAL_KEY);
 
 export function clampGoal(value: number): number {
   if (!Number.isFinite(value)) return DEFAULT_WEEKLY_GOAL;
   return Math.min(7, Math.max(1, Math.round(value)));
 }
 
-export function getWeeklyGoal(): number {
+export function getWeeklyGoal(userId?: string | null): number {
   try {
-    const raw = localStorage.getItem(WEEKLY_GOAL_KEY);
+    const raw = localStorage.getItem(keyFor(userId)) ?? localStorage.getItem(WEEKLY_GOAL_KEY);
     if (raw === null) return DEFAULT_WEEKLY_GOAL;
     return clampGoal(parseInt(raw, 10));
   } catch {
@@ -20,14 +28,33 @@ export function getWeeklyGoal(): number {
   }
 }
 
-export function setWeeklyGoal(goal: number): number {
+export function setWeeklyGoal(goal: number, userId?: string | null): number {
   const value = clampGoal(goal);
   try {
-    localStorage.setItem(WEEKLY_GOAL_KEY, String(value));
+    localStorage.setItem(keyFor(userId), String(value));
   } catch {
     // Storage can be unavailable (private mode); the goal then simply is not remembered.
   }
+  // `storage` events only reach other tabs; tell this tab's listeners too.
+  window.dispatchEvent(new Event(WEEKLY_GOAL_EVENT));
   return value;
+}
+
+/** Current goal for a user; re-reads after Settings changes and when another tab changes it. */
+export function useWeeklyGoal(userId?: string | null): [number, (goal: number) => void] {
+  const [goal, setGoal] = useState(() => getWeeklyGoal(userId));
+  useEffect(() => {
+    const reread = () => setGoal(getWeeklyGoal(userId));
+    reread();
+    const onStorage = (e: StorageEvent) => { if (e.key === null || e.key.startsWith(WEEKLY_GOAL_KEY)) reread(); };
+    window.addEventListener('storage', onStorage);
+    window.addEventListener(WEEKLY_GOAL_EVENT, reread);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener(WEEKLY_GOAL_EVENT, reread);
+    };
+  }, [userId]);
+  return [goal, (value: number) => { setWeeklyGoal(value, userId); }];
 }
 
 export interface WeekProgress {

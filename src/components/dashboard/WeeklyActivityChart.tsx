@@ -4,6 +4,7 @@ import { useGymStore } from '@/store/useGymStore';
 import { getWeeklyWorkoutCount } from '@/lib/calculations';
 import { BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useTranslation } from '@/i18n/useTranslation';
+import { wholeNumberAxis } from './dashboardUtils';
 
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -12,10 +13,7 @@ export function WeeklyActivityChart() {
   const weeklyData = useMemo(() => getWeeklyWorkoutCount(workouts, 12), [workouts]);
   const { t } = useTranslation();
   const maxCount = Math.max(...weeklyData.map((d) => d.count), 0);
-  // Whole-number axis: ticks 0..max (at least 0..1), never 0.5 / 1.5.
-  const ticks = Array.from({ length: Math.max(maxCount, 1) + 1 }, (_, i) => i);
-  const step = Math.ceil(ticks.length / 5);
-  const yTicks = ticks.filter((v) => v % step === 0);
+  const { ticks: yTicks, top: yTop } = wholeNumberAxis(maxCount);
 
   return (
     <Card>
@@ -38,7 +36,7 @@ export function WeeklyActivityChart() {
             <YAxis
               allowDecimals={false}
               ticks={yTicks}
-              domain={[0, yTicks[yTicks.length - 1]]}
+              domain={[0, yTop]}
               tickLine={false}
               axisLine={false}
               width={40}

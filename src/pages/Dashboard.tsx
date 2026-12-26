@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useGymStore } from '@/store/useGymStore';
 import { useTranslation } from '@/i18n/useTranslation';
@@ -10,11 +10,16 @@ import { FirstWorkoutCard } from '@/components/dashboard/FirstWorkoutCard';
 import { PersonalRecordsWidget } from '@/components/dashboard/PersonalRecordsWidget';
 import { WeeklyActivityChart } from '@/components/dashboard/WeeklyActivityChart';
 import { findPersonalRecords } from '@/lib/calculations';
+import { recoverPendingRepeat } from '@/components/dashboard/repeatWorkout';
 import { findLastCompletedWorkout, findUnfinishedWorkout } from '@/components/dashboard/dashboardUtils';
 
 export function Dashboard() {
   const workouts = useGymStore((s) => s.workouts);
   const { t } = useTranslation();
+  // Finish a "repeat workout" that was cut off by the app being suspended or killed.
+  // Only once workouts are loaded (the list is empty until the first fetch finishes, which would look like "workout gone").
+  const loaded = workouts.length > 0;
+  useEffect(() => { if (loaded) void recoverPendingRepeat(); }, [loaded]);
   const unfinished = useMemo(() => findUnfinishedWorkout(workouts), [workouts]);
   const last = useMemo(() => findLastCompletedWorkout(workouts), [workouts]);
   const hasRecords = useMemo(() => findPersonalRecords(workouts).length > 0, [workouts]);
