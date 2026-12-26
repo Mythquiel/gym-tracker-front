@@ -25,8 +25,10 @@ function Tile({ label, children, sub }: { label: string; children: ReactNode; su
 
 interface SummaryTilesProps {
   metric: ProgressMetric;
-  /** Sessions in the selected range that carry the metric (oldest first). */
-  sessions: ExerciseSession[];
+  /** Best session of the selected range for the metric. */
+  best: ExerciseSession | null;
+  /** Sessions of the selected range that carry the metric. */
+  sessionCount: number;
   change: ProgressChange | null;
   /** Date of the most recent session ever (not limited to the range). */
   lastDate: string;
@@ -34,9 +36,8 @@ interface SummaryTilesProps {
   cardio?: CardioMetrics;
 }
 
-export function SummaryTiles({ metric, sessions, change, lastDate, weightUnit, cardio }: SummaryTilesProps) {
+export function SummaryTiles({ metric, best, sessionCount, change, lastDate, weightUnit, cardio }: SummaryTilesProps) {
   const { t, lang } = useTranslation();
-  const latest = sessions[sessions.length - 1];
   const repsWord = t('workoutDetail.reps');
   const km = (m: number) => formatDistanceKm(m).replace('.', lang === 'pl' ? ',' : '.');
 
@@ -55,12 +56,14 @@ export function SummaryTiles({ metric, sessions, change, lastDate, weightUnit, c
         <Tile
           label={t('progress.summaryCurrent')}
           sub={
-            metric === 'weight' && latest?.oneRepMax
-              ? `${t('progress.estimated1RM')}: ${formatNumber(latest.oneRepMax, lang, 1)} ${weightUnit}`
-              : undefined
+            !best
+              ? undefined
+              : metric === 'weight' && best.oneRepMax
+                ? `${t('progress.estimated1RM')}: ${formatNumber(best.oneRepMax, lang, 1)} ${weightUnit}`
+                : formatShortDate(best.date, lang)
           }
         >
-          {latest ? formatSessionValue(latest, metric, lang, weightUnit, repsWord) : '–'}
+          {best ? formatSessionValue(best, metric, lang, weightUnit, repsWord) : '–'}
         </Tile>
 
         <Tile
@@ -77,7 +80,7 @@ export function SummaryTiles({ metric, sessions, change, lastDate, weightUnit, c
           )}
         </Tile>
 
-        <Tile label={t('progress.summarySessions')}>{sessions.length}</Tile>
+        <Tile label={t('progress.summarySessions')}>{sessionCount}</Tile>
         <Tile label={t('progress.summaryLast')}>{formatShortDate(lastDate, lang)}</Tile>
       </div>
 

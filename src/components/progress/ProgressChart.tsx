@@ -34,6 +34,7 @@ interface ProgressChartProps {
   weightUnit: string;
 }
 
+const HALF_DAY = 43_200_000;
 const AXIS_TICK = { fill: 'hsl(var(--muted-foreground))', fontSize: 12 };
 
 function toRow(s: ExerciseSession, view: ChartView, isRecord: boolean): Row | null {
@@ -113,7 +114,7 @@ export function ProgressChart({ view, sessions, records, weightUnit }: ProgressC
             dataKey="ts"
             type="number"
             scale="time"
-            domain={[min, max]}
+            domain={min === max ? [min - HALF_DAY, max + HALF_DAY] : [min, max]}
             ticks={ticks}
             tickFormatter={tickFmt}
             tick={AXIS_TICK}

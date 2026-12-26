@@ -10,13 +10,10 @@ import {
 } from '@/components/ui/select';
 import { useGymStore } from '@/store/useGymStore';
 import {
-  calculateProgressChange,
-  filterSessionsByRange,
-  getCardioMetrics,
   getExerciseSessions,
   getProgressMetric,
-  getRecordHistory,
-  sessionsWithMetric,
+  getProgressView,
+  type ProgressMetric,
   type ProgressRange,
 } from '@/lib/calculations';
 import { useTranslation } from '@/i18n/useTranslation';
@@ -95,20 +92,16 @@ export function ProgressPage() {
   const details = useMemo(() => {
     if (!activeId) return null;
     const { exercise, sessions } = getExerciseSessions(workouts, activeId);
-    const metric = getProgressMetric(exercise, sessions);
-    if (!metric) return { exercise, metric: null, all: [], inRange: [], records: [], cardio: undefined, change: null };
-    const all = sessionsWithMetric(sessions, metric);
-    const inRange = filterSessionsByRange(all, range);
-    return {
-      exercise,
-      metric,
-      all,
-      inRange,
-      records: getRecordHistory(all, metric),
-      change: calculateProgressChange(inRange, metric),
-      cardio: exercise?.category === 'cardio' ? getCardioMetrics(inRange) : undefined,
-    };
-  }, [workouts, activeId, range]);
+    const primary = getProgressMetric(exercise, sessions);
+    if (!primary) return null;
+    // Cardio with distance can also be viewed by time; then every figure on screen follows the time metric.
+    const hasTimeView = primary === 'distance' && sessions.some((s) => s.duration);
+    const metric: ProgressMetric = hasTimeView && cardioView === 'time' ? 'time' : primary;
+    const isCardio = exercise?.category === 'cardio';
+    const view = getProgressView(sessions, metric, range);
+    const lastDate = sessions[sessions.length - 1].date;
+    return { metric, hasTimeView, lastDate, ...view, cardio: isCardio ? view.cardio : undefined };
+  }, [workouts, activeId, range, cardioView]);
 
   const weightUnit = settings.weightUnit;
   const selectExercise = (id: string) => {
@@ -117,10 +110,9 @@ export function ProgressPage() {
   };
 
   const renderDetails = () => {
-    if (!details) return null;
-    const { metric, all, inRange, records, change, cardio } = details;
+    if (!activeId) return null;
 
-    if (!metric || all.length === 0) {
+    if (!details) {
       return (
         <Card>
           <CardContent className="pt-6">
@@ -130,10 +122,9 @@ export function ProgressPage() {
       );
     }
 
-    const lastDate = all[all.length - 1].date;
+    const { metric, hasTimeView, lastDate, all, inRange, records, change, cardio, best } = details;
     const recordSessions = new Set(records.map((r) => r.session));
-    const hasBothCardioViews = metric === 'distance' && all.some((s) => s.duration);
-    const chartView: ChartView = metric === 'distance' && cardioView === 'time' && hasBothCardioViews ? 'time' : metric;
+    const chartView: ChartView = metric;
     const chartTitle =
       chartView === 'weight'
         ? t('progress.chartWeight')
@@ -169,7 +160,8 @@ export function ProgressPage() {
       <>
         <SummaryTiles
           metric={metric}
-          sessions={inRange}
+          best={best}
+          sessionCount={inRange.length}
           change={change}
           lastDate={lastDate}
           weightUnit={weightUnit}
@@ -181,7 +173,7 @@ export function ProgressPage() {
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
               <CardTitle className="text-base">{chartTitle}</CardTitle>
               {chartView === 'weight' && <OneRmInfo />}
-              {hasBothCardioViews && (
+              {hasTimeView && (
                 <div role="radiogroup" aria-label={chartTitle} className="flex gap-1.5">
                   {(['distance', 'time'] as const).map((v) => (
                     <button
@@ -269,58 +261,60 @@ export function ProgressPage() {
         </Card>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Trophy className="h-5 w-5" style={{ color: RECORD_COLOR }} aria-hidden />
-            {t('progress.allRecords')}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {personalRecords.length === 0 ? (
-            <p className="py-8 text-center text-muted-foreground">{t('progress.doFirstWorkouts')}</p>
-          ) : (
-            <>
-              <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {visibleRecords.map((record) => (
-                  <li key={record.exerciseId} className="min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => selectExercise(record.exerciseId)}
-                      aria-label={t('progress.openExercise', { name: record.exerciseName })}
-                      className="flex min-h-[44px] w-full touch-manipulation items-center gap-3 rounded-lg border bg-card p-3 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                      style={{ borderLeft: `3px solid ${RECORD_COLOR}` }}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-medium">{record.exerciseName}</p>
-                        <p className="text-xs text-muted-foreground">{formatShortDate(record.date, lang)}</p>
-                      </div>
-                      <span
-                        className="shrink-0 rounded-full px-2.5 py-1 text-sm font-bold tabular-nums"
-                        style={{ backgroundColor: RECORD_COLOR, color: ON_RECORD_COLOR }}
+      {(personalRecords.length > 0 || performedExercises.length === 0) && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Trophy className="h-5 w-5" style={{ color: RECORD_COLOR }} aria-hidden />
+              {t('progress.allRecords')}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {personalRecords.length === 0 ? (
+              <p className="py-8 text-center text-muted-foreground">{t('progress.doFirstWorkouts')}</p>
+            ) : (
+              <>
+                <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {visibleRecords.map((record) => (
+                    <li key={record.exerciseId} className="min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => selectExercise(record.exerciseId)}
+                        aria-label={t('progress.openExercise', { name: record.exerciseName })}
+                        className="flex min-h-[44px] w-full touch-manipulation items-center gap-3 rounded-lg border bg-card p-3 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        style={{ borderLeft: `3px solid ${RECORD_COLOR}` }}
                       >
-                        {formatNumber(record.weight, lang)} {weightUnit} × {record.reps}
-                      </span>
-                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {personalRecords.length > RECORDS_COLLAPSED_COUNT && (
-                <button
-                  type="button"
-                  onClick={() => setShowAllRecords((v) => !v)}
-                  className="mt-2 h-11 w-full touch-manipulation rounded-md text-sm font-medium text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                >
-                  {showAllRecords
-                    ? t('progress.showFewerRecords')
-                    : t('progress.showAllRecords', { count: personalRecords.length })}
-                </button>
-              )}
-            </>
-          )}
-        </CardContent>
-      </Card>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium">{record.exerciseName}</p>
+                          <p className="text-xs text-muted-foreground">{formatShortDate(record.date, lang)}</p>
+                        </div>
+                        <span
+                          className="shrink-0 rounded-full px-2.5 py-1 text-sm font-bold tabular-nums"
+                          style={{ backgroundColor: RECORD_COLOR, color: ON_RECORD_COLOR }}
+                        >
+                          {formatNumber(record.weight, lang)} {weightUnit} × {record.reps}
+                        </span>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {personalRecords.length > RECORDS_COLLAPSED_COUNT && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllRecords((v) => !v)}
+                    className="mt-2 h-11 w-full touch-manipulation rounded-md text-sm font-medium text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  >
+                    {showAllRecords
+                      ? t('progress.showFewerRecords')
+                      : t('progress.showAllRecords', { count: personalRecords.length })}
+                  </button>
+                )}
+              </>
+            )}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
