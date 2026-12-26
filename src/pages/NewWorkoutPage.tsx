@@ -4,7 +4,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ArrowLeft, Play, Zap } from 'lucide-react';
+import { ArrowLeft, Play } from 'lucide-react';
 import { useGymStore } from '@/store/useGymStore';
 import { useTranslation } from '@/i18n/useTranslation';
 
@@ -21,16 +21,6 @@ export function NewWorkoutPage() {
   const handleStartWorkout = async () => {
     const id = await addWorkout({
       name: workoutName || defaultName,
-      date: new Date().toISOString().split('T')[0],
-      completed: false,
-    });
-
-    navigate(`/workouts/active/${id}`);
-  };
-
-  const handleQuickStart = async () => {
-    const id = await addWorkout({
-      name: defaultName,
       date: new Date().toISOString().split('T')[0],
       completed: false,
     });
@@ -69,7 +59,7 @@ export function NewWorkoutPage() {
               </Label>
               <Input
                 id="workout-name"
-                placeholder={t('newWorkout.nameExample')}
+                placeholder={defaultName}
                 value={workoutName}
                 onChange={(e) => setWorkoutName(e.target.value)}
                 className="h-12 text-base"
@@ -79,6 +69,9 @@ export function NewWorkoutPage() {
                   }
                 }}
               />
+              <p className="text-sm text-muted-foreground">
+                {t('newWorkout.nameHint', { name: defaultName })}
+              </p>
             </div>
 
             <Button
@@ -88,27 +81,6 @@ export function NewWorkoutPage() {
             >
               <Play className="h-6 w-6 mr-2" />
               {t('newWorkout.begin')}
-            </Button>
-
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-background px-2 text-muted-foreground">
-                  {t('newWorkout.or')}
-                </span>
-              </div>
-            </div>
-
-            <Button
-              size="lg"
-              variant="outline"
-              onClick={handleQuickStart}
-              className="w-full h-14 text-lg"
-            >
-              <Zap className="h-5 w-5 mr-2" />
-              {t('newWorkout.quickStart')}
             </Button>
           </div>
 
