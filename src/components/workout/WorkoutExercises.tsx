@@ -27,6 +27,7 @@ export function WorkoutExercises({ workout, initiallyExpanded }: WorkoutExercise
     deleteSet,
     removeExerciseFromWorkout,
     addExerciseToWorkout,
+    exercises,
   } = useGymStore();
 
   const [expanded, setExpanded] = useState<string[]>(() => {
@@ -65,6 +66,10 @@ export function WorkoutExercises({ workout, initiallyExpanded }: WorkoutExercise
   const handleAddExercise = (exerciseId: string) =>
     attempt(async () => {
       const newId = await addExerciseToWorkout(workout.id, exerciseId);
+      // Cardio is one entry (time, distance), so it starts with its fields ready instead of an empty "sets" list.
+      if (exercises.find((e) => e.id === exerciseId)?.category === 'cardio') {
+        await addSetToWorkoutExercise(workout.id, newId);
+      }
       setExpanded([newId]);
       setScrollTarget(newId);
     });

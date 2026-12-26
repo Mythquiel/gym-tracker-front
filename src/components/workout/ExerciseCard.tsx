@@ -74,8 +74,16 @@ export function ExerciseCard({
                   t('exerciseCard.noSets')
                 ) : (
                   <>
-                    <span className="font-medium">{t('exerciseCard.setsLabel')}: {sets.length}</span>
-                    <span> · {summary}</span>
+                    {isCardio && sets.length === 1 ? (
+                      <span>{summary}</span>
+                    ) : (
+                      <>
+                        <span className="font-medium">
+                          {isCardio ? t('exerciseCard.intervalsLabel') : t('exerciseCard.setsLabel')}: {sets.length}
+                        </span>
+                        <span> · {summary}</span>
+                      </>
+                    )}
                   </>
                 )}
               </div>
@@ -137,7 +145,9 @@ export function ExerciseCard({
             </CardHeader>
             <CardContent className="space-y-3">
               {sets.length === 0 ? (
-                <p className="py-4 text-center text-sm text-muted-foreground">{t('exerciseCard.addFirstSet')}</p>
+                <p className="py-4 text-center text-sm text-muted-foreground">
+                  {isCardio ? t('exerciseCard.addFirstCardioEntry') : t('exerciseCard.addFirstSet')}
+                </p>
               ) : (
                 <div className="space-y-3">
                   {sets.map((set, index) => (
@@ -149,16 +159,26 @@ export function ExerciseCard({
                       showReps={!isCardio}
                       showDuration={isCardio}
                       showDistance={hasDistance(exercise)}
+                      hideIndex={isCardio && sets.length === 1}
                       onUpdate={(updates) => onUpdateSet(set.id, updates)}
                       onDelete={() => onDeleteSet(set.id)}
                     />
                   ))}
                 </div>
               )}
-              <Button variant="outline" size="lg" className="mt-4 h-12 w-full" onClick={onAddSet}>
-                <Plus className="mr-2 h-5 w-5" />
-                {t('exerciseCard.addSet')}
-              </Button>
+              {/* A cardio exercise is normally one entry (time, distance); more are for intervals. */}
+              {(!isCardio || sets.length === 0) && (
+                <Button variant={isCardio ? 'default' : 'outline'} size="lg" className="mt-4 h-12 w-full" onClick={onAddSet}>
+                  <Plus className="mr-2 h-5 w-5" />
+                  {isCardio ? t('exerciseCard.addCardioEntry') : t('exerciseCard.addSet')}
+                </Button>
+              )}
+              {isCardio && sets.length > 0 && (
+                <Button variant="ghost" size="sm" className="mt-2 w-full text-muted-foreground" onClick={onAddSet}>
+                  <Plus className="mr-1 h-4 w-4" />
+                  {t('exerciseCard.addInterval')}
+                </Button>
+              )}
             </CardContent>
           </>
         )}
