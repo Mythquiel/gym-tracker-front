@@ -193,7 +193,10 @@ export function WorkoutDetailPage() {
                     key={set.id}
                     className="flex items-center justify-between gap-2 p-2 sm:p-4 rounded-lg border-2 bg-card"
                   >
-                    <span className="text-sm sm:text-base font-bold w-6 sm:w-12 shrink-0">#{index + 1}</span>
+                    {/* A single cardio entry (one run) needs no set number. */}
+                    {!(workoutExercise.exercise.category === 'cardio' && workoutExercise.sets.length === 1) && (
+                      <span className="text-sm sm:text-base font-bold w-6 sm:w-12 shrink-0">#{index + 1}</span>
+                    )}
                     <div className="flex flex-wrap items-center gap-3 sm:gap-6 min-w-0 flex-1 justify-center">
                       {set.weight && (
                         <div className="text-center">

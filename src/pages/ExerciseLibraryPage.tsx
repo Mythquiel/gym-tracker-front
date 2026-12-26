@@ -33,6 +33,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/i18n/useTranslation';
 import { isHiddenByPreferences } from '@/lib/exerciseFilters';
 import { CardioBadge } from '@/components/exercise/CardioBadge';
+import { ExerciseSortSelect } from '@/components/exercise/ExerciseSortSelect';
+import { sortExercises, usageStats, useExerciseSort } from '@/lib/exerciseSort';
 import { TranslationKey } from '@/i18n/translations';
 
 const BODY_PART_KEYS: { value: string; key: TranslationKey }[] = [
@@ -85,7 +87,8 @@ function matchesEquipmentFilter(exercise: Exercise, selectedEquipment: Set<strin
 
 export function ExerciseLibraryPage() {
   const navigate = useNavigate();
-  const { exercises, addExercise, deleteExercise, settings } = useGymStore();
+  const { exercises, workouts, addExercise, deleteExercise, settings } = useGymStore();
+  const [sort, setSort] = useExerciseSort();
   const lang = settings.language;
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
@@ -116,8 +119,10 @@ export function ExerciseLibraryPage() {
 
   const { hiddenBodyParts, hiddenEquipment } = settings;
 
+  const stats = useMemo(() => usageStats(workouts), [workouts]);
+
   const filteredExercises = useMemo(() => {
-    return exercises.filter((exercise) => {
+    const matching = exercises.filter((exercise) => {
       if (isHiddenByPreferences(exercise, hiddenBodyParts, hiddenEquipment)) return false;
 
       const searchLower = search.toLowerCase();
@@ -133,7 +138,8 @@ export function ExerciseLibraryPage() {
       const matchesEquip = matchesEquipmentFilter(exercise, selectedEquipment);
       return matchesSearch && matchesBodyPart && matchesDifficulty && matchesEquip;
     });
-  }, [exercises, search, selectedBodyParts, selectedDifficulties, selectedEquipment, hiddenBodyParts, hiddenEquipment]);
+    return sortExercises(matching, sort, stats, lang);
+  }, [exercises, search, selectedBodyParts, selectedDifficulties, selectedEquipment, hiddenBodyParts, hiddenEquipment, sort, stats, lang]);
 
   const handleAddExercise = async () => {
     if (newExercise.name && newExercise.muscleGroups.length > 0) {
@@ -237,6 +243,8 @@ export function ExerciseLibraryPage() {
             className="pl-10 h-12 text-base"
           />
         </div>
+
+        <ExerciseSortSelect value={sort} onChange={setSort} className="h-12 w-full sm:w-72" />
 
         {/* Filters — multi-select badges */}
         <div className="flex flex-col gap-2.5">

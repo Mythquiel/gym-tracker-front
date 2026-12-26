@@ -13,6 +13,8 @@ interface SetInputProps {
   showReps?: boolean;
   showDuration?: boolean;
   showDistance?: boolean;
+  /** Hide the set number, e.g. for a single cardio entry. */
+  hideIndex?: boolean;
   onUpdate: (updates: Partial<Set>) => void;
   onDelete: () => void;
 }
@@ -55,6 +57,7 @@ export function SetInput({
   showReps = true,
   showDuration = false,
   showDistance = false,
+  hideIndex = false,
   onUpdate,
   onDelete,
 }: SetInputProps) {
@@ -119,7 +122,9 @@ export function SetInput({
 
   return (
     <div className="flex items-center gap-2 p-2 sm:gap-3 sm:p-3 rounded-lg border bg-card">
-      <span className="text-base font-bold w-5 shrink-0 sm:w-8 text-center text-muted-foreground">{index + 1}</span>
+      {!hideIndex && (
+        <span className="text-base font-bold w-5 shrink-0 sm:w-8 text-center text-muted-foreground">{index + 1}</span>
+      )}
 
       {showWeight && (
         <div className="min-w-0 flex-1 space-y-1">
