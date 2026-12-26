@@ -4,7 +4,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ArrowLeft, Play } from 'lucide-react';
+import { ArrowLeft, Dumbbell, Play } from 'lucide-react';
 import { useGymStore } from '@/store/useGymStore';
 import { useTranslation } from '@/i18n/useTranslation';
 
@@ -45,7 +45,7 @@ export function NewWorkoutPage() {
       <Card className="border-2 border-primary/20">
         <CardContent className="pt-6 space-y-6">
           <div className="text-center space-y-2">
-            <div className="text-4xl mb-2">💪</div>
+            <div className="mx-auto mb-2 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/15 text-primary" aria-hidden="true"><Dumbbell className="h-7 w-7" /></div>
             <h2 className="text-xl font-bold">{t('newWorkout.start')}</h2>
             <p className="text-muted-foreground">
               {t('newWorkout.addExercisesLater')}
