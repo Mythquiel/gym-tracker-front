@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Check, Clock, Pause, Play } from 'lucide-react';
-import { useGymStore, flushPendingSets } from '@/store/useGymStore';
-import { useTimer } from '@/hooks/useTimer';
+import { useGymStore } from '@/store/useGymStore';
+import { useWorkoutClock } from '@/hooks/useWorkoutClock';
+import { useFlushSets } from '@/hooks/useFlushSets';
+import { SyncIndicator } from '@/components/workout/SyncIndicator';
 import { WorkoutExercises } from '@/components/workout/WorkoutExercises';
 import { formatTime } from '@/lib/utils';
 import { bodyDataFromSettings, estimateWorkoutCalories } from '@/lib/calories';
@@ -19,18 +21,12 @@ export function ActiveWorkoutPage() {
   const { t } = useTranslation();
   const { getWorkout, updateWorkout, settings } = useGymStore();
   const workout = id ? getWorkout(id) : null;
-  const { seconds, isRunning, start, pause } = useTimer();
+  // Timestamp-based: counts from the workout's creation time, so it is right after the phone slept or the page reloaded.
+  const clock = useWorkoutClock(workout?.id, workout?.createdAt);
+  const seconds = workout?.completed && workout.duration != null ? workout.duration : clock.seconds;
+  const { flushOrConfirm, flushDialog } = useFlushSets();
 
   const [finishing, setFinishing] = useState(false);
-
-  // Start once per workout. Depending on the whole workout object would restart a paused timer
-  // on every edit, because every typed digit replaces it in the store.
-  const workoutId = workout?.id;
-  useEffect(() => {
-    if (workoutId && !workout?.completed) {
-      start();
-    }
-  }, [workoutId]);
 
   if (!workout) {
     return (
@@ -57,13 +53,19 @@ export function ActiveWorkoutPage() {
 
     if (finishing) return;
     setFinishing(true);
+    // Values typed in a field that is still focused must reach the server before the workout closes.
+    // If they cannot be saved, the user chooses: retry, discard them and continue, or cancel (then we do not close).
+    if (!(await flushOrConfirm())) {
+      setFinishing(false);
+      return;
+    }
+    const finalSeconds = clock.getElapsedSeconds();
     try {
-      // Values typed in a field that is still focused must reach the server before the workout closes.
-      await flushPendingSets();
       await updateWorkout(workout.id, {
         completed: true,
-        duration: seconds,
+        duration: finalSeconds,
       });
+      clock.clear();
     } catch {
       toast({
         title: t('activeWorkout.cannotFinish'),
@@ -75,7 +77,7 @@ export function ActiveWorkoutPage() {
     }
 
     const body = bodyDataFromSettings(settings);
-    const kcal = body ? estimateWorkoutCalories({ ...workout, duration: seconds }, body) : null;
+    const kcal = body ? estimateWorkoutCalories({ ...workout, duration: finalSeconds }, body) : null;
     toast({
       title: t('activeWorkout.congrats'),
       description:
@@ -96,6 +98,7 @@ export function ActiveWorkoutPage() {
               <p className="truncate text-sm text-muted-foreground">
                 {workout.exercises.length} {t('workouts.exercises')} · {totalSets} {t('activeWorkout.sets').toLowerCase()}
               </p>
+              <SyncIndicator />
             </div>
             <Badge variant="secondary" className="shrink-0 px-3 py-1.5 text-base sm:px-4 sm:py-2 sm:text-lg">
               <Clock className="mr-1 h-4 w-4 sm:mr-2" />
@@ -107,11 +110,11 @@ export function ActiveWorkoutPage() {
             <Button
               variant="outline"
               size="icon"
-              onClick={isRunning ? pause : start}
-              aria-label={isRunning ? 'Pause' : 'Start'}
+              onClick={clock.isRunning ? clock.pause : clock.resume}
+              aria-label={clock.isRunning ? 'Pause' : 'Start'}
               className="h-12 w-12 shrink-0"
             >
-              {isRunning ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
+              {clock.isRunning ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
             </Button>
             <Button onClick={handleFinishWorkout} disabled={finishing} size="lg" className="h-12 flex-1">
               <Check className="mr-2 h-5 w-5" />
@@ -122,6 +125,7 @@ export function ActiveWorkoutPage() {
       </Card>
 
       <WorkoutExercises workout={workout} initiallyExpanded="last" />
+      {flushDialog}
     </div>
   );
 }

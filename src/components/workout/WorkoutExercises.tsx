@@ -38,7 +38,7 @@ export function WorkoutExercises({ workout, initiallyExpanded }: WorkoutExercise
   const scrollTimer = useRef<number>();
 
   // Do not lose a value typed just before leaving the page.
-  useEffect(() => () => { void flushPendingSets(); }, []);
+  useEffect(() => () => { flushPendingSets().catch(() => {}); }, []);
   useEffect(() => () => window.clearTimeout(scrollTimer.current), []);
 
   useEffect(() => {

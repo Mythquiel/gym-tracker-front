@@ -375,6 +375,15 @@ export const translations = {
     'common.delete': 'Usuń',
     'common.add': 'Dodaj',
     'common.save': 'Zapisz',
+
+    // S2 reliability
+    'sync.saveFailedTitle': 'Nie zapisano zmian',
+    'sync.saveFailedDesc': 'Nie udało się zapisać części zmian. Sprawdź połączenie i spróbuj ponownie albo odrzuć te zmiany i kontynuuj.',
+    'sync.discardContinue': 'Odrzuć i kontynuuj',
+    'sync.saved': 'Zapisano',
+    'sync.saving': 'Zapisywanie…',
+    'sync.error': 'Błąd zapisu',
+    'sync.retry': 'Ponów',
   },
 
   en: {
@@ -753,6 +762,15 @@ export const translations = {
     'common.delete': 'Delete',
     'common.add': 'Add',
     'common.save': 'Save',
+
+    // S2 reliability
+    'sync.saveFailedTitle': 'Changes not saved',
+    'sync.saveFailedDesc': 'Some changes could not be saved. Check your connection and retry, or discard them and continue.',
+    'sync.discardContinue': 'Discard and continue',
+    'sync.saved': 'Saved',
+    'sync.saving': 'Saving…',
+    'sync.error': 'Save error',
+    'sync.retry': 'Retry',
   },
 } as const;
 
