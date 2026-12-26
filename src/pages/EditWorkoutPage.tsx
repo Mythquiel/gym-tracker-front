@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -35,10 +35,10 @@ export function EditWorkoutPage() {
   const [emptyOpen, setEmptyOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
-  const leaving = useRef(false);
 
   if (!workout) {
-    if (leaving.current) return null;
+    // The workout has just been deleted and we are about to navigate away: render nothing, not "not found".
+    if (deleting) return null;
     return (
       <div className="py-12 text-center">
         <p className="text-muted-foreground">{t('workoutDetail.notFound')}</p>
@@ -60,7 +60,15 @@ export function EditWorkoutPage() {
         setSaving(false);
         return;
       }
-      // A finished workout may not end up without any set: offer to delete it instead of saving it empty.
+      const parsedMinutes = parseInt(minutes, 10);
+      // The details are saved first, so name, date, duration and notes are never lost, whatever happens to the sets.
+      await updateWorkout(workout.id, {
+        name: name.trim(),
+        date: date || workout.date,
+        duration: isNaN(parsedMinutes) ? undefined : parsedMinutes * 60,
+        notes,
+      });
+      // A finished workout may not stay without any set: offer to delete it instead (the details are saved already).
       const current = useGymStore.getState().getWorkout(workout.id) ?? workout;
       if (workout.completed && isWorkoutEmpty(current)) {
         setDeleteFailed(false);
@@ -68,13 +76,6 @@ export function EditWorkoutPage() {
         setSaving(false);
         return;
       }
-      const parsedMinutes = parseInt(minutes, 10);
-      await updateWorkout(workout.id, {
-        name: name.trim(),
-        date: date || workout.date,
-        duration: isNaN(parsedMinutes) ? undefined : parsedMinutes * 60,
-        notes,
-      });
       toast({ title: t('editWorkout.saved') });
       navigate(`/workouts/${workout.id}`);
     } catch {
@@ -90,11 +91,10 @@ export function EditWorkoutPage() {
     if (deleting) return;
     setDeleting(true);
     setDeleteFailed(false);
-    leaving.current = true;
     try {
       await deleteWorkout(workout.id);
     } catch {
-      leaving.current = false;
+      // The workout is still in the store, so the page simply renders again.
       setDeleting(false);
       setDeleteFailed(true);
       toast({ title: t('emptyWorkout.deleteFailed'), variant: 'destructive' });
