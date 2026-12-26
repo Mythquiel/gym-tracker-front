@@ -10,6 +10,9 @@ import type {
 } from '@/types';
 import { findPersonalRecords } from '@/lib/calculations';
 import { workoutApi, exerciseApi, profileApi, migrateApi } from '@/api/workoutService';
+import { createWriteQueue, type SyncStatus } from './setWriteQueue';
+
+export { SetSaveError, type SyncStatus } from './setWriteQueue';
 
 interface GymState {
   // Data
@@ -18,6 +21,8 @@ interface GymState {
   settings: UserSettings;
   loading: boolean;
   error: string | null;
+  /** How many set writes are waiting, running or failed (see useSyncStatus). */
+  syncStatus: SyncStatus;
 
   // Data fetching
   fetchWorkouts: () => Promise<void>;
@@ -66,43 +71,63 @@ interface GymState {
 }
 
 // Set edits are applied to the store on every keystroke (so "add set" always sees the latest value)
-// and written to the server after a short pause, merged per set.
-const SET_SAVE_DELAY_MS = 400;
-const pendingSetSaves = new Map<string, { updates: Partial<Set>; timer: ReturnType<typeof setTimeout> }>();
-
-async function saveSet(setId: string): Promise<void> {
-  const pending = pendingSetSaves.get(setId);
-  if (!pending) return;
-  clearTimeout(pending.timer);
-  pendingSetSaves.delete(setId);
-  try {
-    await workoutApi.updateSet(setId, pending.updates);
-  } catch (err: any) {
-    useGymStore.setState({ error: err?.message ?? 'Could not save set' });
-  }
-}
+// and written to the server through a per-set queue (see setWriteQueue.ts): merged, debounced,
+// never two requests for one set at the same time, retried on network/5xx errors.
+const setWriteQueue = createWriteQueue<Set>({
+  send: async (setId, updates, { signal }) => {
+    try {
+      await workoutApi.updateSet(setId, updates, { signal });
+    } catch (err: any) {
+      // The set no longer exists on the server (deleted elsewhere): there is nothing left to save.
+      if (err?.response?.status === 404) return;
+      throw err;
+    }
+  },
+  onStatusChange: (syncStatus) => useGymStore.setState({ syncStatus }),
+  onFailure: (_setId, err: any) => useGymStore.setState({ error: err?.message ?? 'Could not save set' }),
+});
 
 function dropPendingSaves(setIds: string[]) {
-  for (const id of setIds) {
-    const pending = pendingSetSaves.get(id);
-    if (pending) {
-      clearTimeout(pending.timer);
-      pendingSetSaves.delete(id);
-    }
-  }
+  setWriteQueue.drop(setIds);
 }
 
-/** Writes every not-yet-saved set edit to the server now. Call before leaving the workout or finishing it. */
-export async function flushPendingSets(): Promise<void> {
-  await Promise.all([...pendingSetSaves.keys()].map(saveSet));
+/**
+ * Writes every not-yet-saved set edit to the server now and waits for it, including requests that
+ * are already in flight and writes that failed earlier (those are retried).
+ * Rejects with SetSaveError if something could not be saved: callers that close or leave a workout
+ * must catch it, tell the user and stay where they are.
+ */
+export function flushPendingSets(): Promise<void> {
+  return setWriteQueue.flush();
+}
+
+/** Tries again to save everything that failed (same as flushPendingSets). For a "Error – retry" button. */
+export function retryFailedSets(): Promise<void> {
+  return setWriteQueue.retryFailed();
+}
+
+/** Gives up on writes that failed; the server keeps its older values. */
+export function discardFailedSets(): void {
+  setWriteQueue.discardFailed();
+}
+
+/** Counts of set writes waiting / running / failed. Use as `useSyncStatus()` in components. */
+export function useSyncStatus(): SyncStatus {
+  return useGymStore((state) => state.syncStatus);
 }
 
 if (typeof document !== 'undefined') {
+  const quietly = () => { setWriteQueue.flush().catch(() => { /* failure is already in syncStatus */ }); };
   // iOS can suspend the PWA at any moment; push edits out as soon as it goes to the background.
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') void flushPendingSets();
+    if (document.visibilityState === 'hidden') quietly();
+    // Coming back (or getting the network back) is a good moment to retry what failed.
+    else if (setWriteQueue.getStatus().failed > 0) quietly();
   });
-  window.addEventListener('pagehide', () => { void flushPendingSets(); });
+  window.addEventListener('pagehide', quietly);
+  window.addEventListener('online', () => {
+    if (setWriteQueue.getStatus().failed > 0) quietly();
+  });
 }
 
 /** Value of the most recently filled-in set, so a new set starts from what was just entered. */
@@ -113,6 +138,8 @@ function lastEntered<K extends 'reps' | 'weight' | 'duration' | 'distance'>(sets
   }
   return undefined;
 }
+
+const WORKOUT_PAGE_SIZE = 200;
 
 const initialSettings: UserSettings = {
   weightUnit: 'kg',
@@ -137,11 +164,12 @@ export const useGymStore = create<GymState>()(
     settings: initialSettings,
     loading: false,
     error: null,
+    syncStatus: { pending: 0, inFlight: 0, failed: 0 },
 
     // Data fetching
     fetchWorkouts: async () => {
       try {
-        const { workouts } = await workoutApi.list(0, 200);
+        const { workouts } = await workoutApi.list(0, WORKOUT_PAGE_SIZE);
         set({ workouts });
       } catch (err: any) {
         set({ error: err.message });
@@ -334,12 +362,7 @@ export const useGymStore = create<GymState>()(
         }
       });
 
-      const existing = pendingSetSaves.get(setId);
-      if (existing) clearTimeout(existing.timer);
-      pendingSetSaves.set(setId, {
-        updates: { ...existing?.updates, ...updates },
-        timer: setTimeout(() => { void saveSet(setId); }, SET_SAVE_DELAY_MS),
-      });
+      setWriteQueue.enqueue(setId, updates);
     },
 
     deleteSet: async (workoutId, workoutExerciseId, setId) => {

@@ -375,6 +375,14 @@ export const translations = {
     'common.delete': 'Usuń',
     'common.add': 'Dodaj',
     'common.save': 'Zapisz',
+
+    // S2 reliability
+    'sync.saveFailedTitle': 'Nie zapisano zmian',
+    'sync.saveFailedDesc': 'Nie udało się zapisać serii na serwerze. Sprawdź połączenie i spróbuj ponownie – wpisane wartości nie zostały utracone.',
+    'sync.saved': 'Zapisano',
+    'sync.saving': 'Zapisywanie…',
+    'sync.error': 'Błąd zapisu',
+    'sync.retry': 'Ponów',
   },
 
   en: {
@@ -753,6 +761,14 @@ export const translations = {
     'common.delete': 'Delete',
     'common.add': 'Add',
     'common.save': 'Save',
+
+    // S2 reliability
+    'sync.saveFailedTitle': 'Changes not saved',
+    'sync.saveFailedDesc': 'Could not save your sets to the server. Check your connection and try again – the values you entered are not lost.',
+    'sync.saved': 'Saved',
+    'sync.saving': 'Saving…',
+    'sync.error': 'Save error',
+    'sync.retry': 'Retry',
   },
 } as const;
 

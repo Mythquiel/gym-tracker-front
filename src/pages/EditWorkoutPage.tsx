@@ -6,7 +6,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ArrowLeft, Save } from 'lucide-react';
-import { useGymStore, flushPendingSets } from '@/store/useGymStore';
+import { useGymStore } from '@/store/useGymStore';
+import { useFlushSets } from '@/hooks/useFlushSets';
 import { WorkoutExercises } from '@/components/workout/WorkoutExercises';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from '@/i18n/useTranslation';
@@ -19,6 +20,7 @@ export function EditWorkoutPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const flushOrWarn = useFlushSets();
   const { t } = useTranslation();
   const { getWorkout, updateWorkout } = useGymStore();
   const workout = id ? getWorkout(id) : null;
@@ -47,7 +49,10 @@ export function EditWorkoutPage() {
     }
     setSaving(true);
     try {
-      await flushPendingSets();
+      if (!(await flushOrWarn())) {
+        setSaving(false);
+        return;
+      }
       const parsedMinutes = parseInt(minutes, 10);
       await updateWorkout(workout.id, {
         name: name.trim(),

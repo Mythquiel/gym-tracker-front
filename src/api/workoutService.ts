@@ -168,8 +168,8 @@ export const workoutApi = {
     return mapSet(data);
   },
 
-  updateSet: async (setId: string, updates: Partial<Set>): Promise<Set> => {
-    const { data } = await api.put<SetResponse>(`/api/sets/${setId}`, updates);
+  updateSet: async (setId: string, updates: Partial<Set>, config?: { signal?: AbortSignal }): Promise<Set> => {
+    const { data } = await api.put<SetResponse>(`/api/sets/${setId}`, updates, config);
     return mapSet(data);
   },
 
