@@ -7,6 +7,7 @@ import { useGymStore } from '@/store/useGymStore';
 import { formatDate, formatTime } from '@/lib/utils';
 import { bodyDataFromSettings, estimateWorkoutCalories } from '@/lib/calories';
 import { useTranslation } from '@/i18n/useTranslation';
+import { countsAsWorkout } from '@/lib/sets';
 
 export function WorkoutsPage() {
   const { workouts, settings } = useGymStore();
@@ -44,7 +45,7 @@ export function WorkoutsPage() {
       ) : (
         <div className="space-y-4">
           {sortedWorkouts.map((workout) => {
-            const kcal = workout.completed && body ? estimateWorkoutCalories(workout, body) : null;
+            const kcal = countsAsWorkout(workout) && body ? estimateWorkoutCalories(workout, body) : null;
             return (
               <Link key={workout.id} to={`/workouts/${workout.id}`} className="block touch-manipulation">
                 <Card className="hover:bg-accent transition-colors active:scale-[0.99]">

@@ -12,6 +12,7 @@ import { findPersonalRecords } from '@/lib/calculations';
 import { workoutApi, exerciseApi, profileApi, migrateApi } from '@/api/workoutService';
 import { createWriteQueue, isRetryableError, type SyncStatus } from './setWriteQueue';
 import { clearClockState } from '@/lib/workoutClock';
+import { findEmptySets } from '@/lib/sets';
 
 export { SetSaveError, type SyncStatus } from './setWriteQueue';
 
@@ -54,6 +55,13 @@ interface GymState {
   updateSet: (workoutId: string, workoutExerciseId: string, setId: string, updates: Partial<Set>) => void;
   /** Removes right away and puts the set back (and rethrows) if the server refuses. */
   deleteSet: (workoutId: string, workoutExerciseId: string, setId: string) => Promise<void>;
+
+  /**
+   * Finishing a workout: deletes the sets that have no value at all (the others stay as they are).
+   * Deletes one by one. Resolves with how many were removed; rejects at the first delete the server refuses
+   * (that set is back at its position, nothing after it was touched).
+   */
+  removeEmptySets: (workoutId: string) => Promise<number>;
 
   // Settings
   /** Applies at once; resolves with false when the server did not accept the change. */
@@ -411,6 +419,19 @@ export const useGymStore = create<GymState>()(
         });
         throw err;
       }
+    },
+
+    removeEmptySets: async (workoutId) => {
+      const workout = get().workouts.find((w) => w.id === workoutId);
+      if (!workout) return 0;
+      const empty = findEmptySets(workout);
+      // One at a time: every delete (and, if the server refuses, its rollback) sees the current list, so the set
+      // comes back at its real position. The first failure stops everything; sets already deleted are really gone
+      // on the server, the failed one is back on screen, the rest were never touched.
+      for (const { workoutExerciseId, setId } of empty) {
+        await get().deleteSet(workoutId, workoutExerciseId, setId);
+      }
+      return empty.length;
     },
 
     // Settings

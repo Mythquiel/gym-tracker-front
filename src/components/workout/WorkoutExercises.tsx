@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Dumbbell, Plus } from 'lucide-react';
 import { ExerciseCard } from '@/components/workout/ExerciseCard';
 import { ExerciseSelector } from '@/components/exercise/ExerciseSelector';
 import { useGymStore, flushPendingSets } from '@/store/useGymStore';
@@ -86,7 +86,7 @@ export function WorkoutExercises({ workout, initiallyExpanded }: WorkoutExercise
                 type="button"
                 className="block w-full rounded-xl border-2 border-dashed bg-card p-6 text-center transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <div className="mb-3 text-4xl">{'\u{1F3CB}\uFE0F'}</div>
+                <Dumbbell className="mx-auto mb-3 h-10 w-10 text-primary" aria-hidden="true" />
                 <h3 className="mb-2 text-lg font-semibold">{t('activeWorkout.readyToTrain')}</h3>
                 <p className="mb-4 text-muted-foreground">{t('activeWorkout.addFirstExercise')}</p>
                 <span className="inline-flex h-11 items-center gap-2 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground">

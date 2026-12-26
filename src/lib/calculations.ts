@@ -1,6 +1,7 @@
 import { Workout, Set, PersonalRecord, WorkoutStats, ExerciseProgress } from '@/types';
 import { differenceInCalendarDays, differenceInDays, startOfDay, startOfWeek, endOfWeek, parseISO, subMonths } from 'date-fns';
 import type { Exercise } from '@/types';
+import { countsAsWorkout } from '@/lib/sets';
 
 /**
  * Calculate one-rep max using Brzycki formula
@@ -67,7 +68,8 @@ export function findPersonalRecords(workouts: Workout[]): PersonalRecord[] {
  * Calculate workout statistics
  */
 export function calculateWorkoutStats(workouts: Workout[]): WorkoutStats {
-  const completedWorkouts = workouts.filter(w => w.completed);
+  // A finished workout without a single set with values (old data) does not count anywhere.
+  const completedWorkouts = workouts.filter(countsAsWorkout);
 
   // Total volume
   const totalVolume = completedWorkouts.reduce(
@@ -163,7 +165,7 @@ export function getExerciseProgress(
   exerciseId: string
 ): ExerciseProgress | null {
   const relevantWorkouts = workouts
-    .filter(w => w.completed)
+    .filter(countsAsWorkout)
     .filter(w => w.exercises.some(e => e.exerciseId === exerciseId))
     .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
@@ -250,7 +252,7 @@ export function getExerciseSessions(
   const sessions: ExerciseSession[] = [];
 
   workouts
-    .filter(w => w.completed && w.exercises.some(e => e.exerciseId === exerciseId))
+    .filter(w => countsAsWorkout(w) && w.exercises.some(e => e.exerciseId === exerciseId))
     .sort(compareSessions)
     .forEach(workout => {
       workout.exercises
@@ -499,7 +501,7 @@ export function getWeeklyWorkoutCount(workouts: Workout[], weeks: number = 12): 
 
     const count = workouts.filter(w => {
       const workoutDate = parseISO(w.date);
-      return workoutDate >= weekStart && workoutDate <= weekEnd && w.completed;
+      return workoutDate >= weekStart && workoutDate <= weekEnd && countsAsWorkout(w);
     }).length;
 
     weeklyData.push({

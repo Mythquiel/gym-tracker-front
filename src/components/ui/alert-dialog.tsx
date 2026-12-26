@@ -27,10 +27,24 @@ AlertDialogOverlay.displayName = AlertDialogPrimitive.Overlay.displayName
 
 const AlertDialogContent = React.forwardRef<
   React.ElementRef<typeof AlertDialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content>
->(({ className, ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content> & {
+    /** Alert dialogs ignore taps outside by default; pass this for a dialog that a tap on the backdrop may dismiss. */
+    onOverlayClick?: () => void
+  }
+>(({ className, onOverlayClick, ...props }, ref) => {
+  // A tap counts only if it both started and ended on the backdrop itself (a drag that begins inside the dialog
+  // and is released outside must not close it).
+  const pressStartedOnOverlay = React.useRef(false)
+  return (
   <AlertDialogPortal>
-    <AlertDialogOverlay />
+    <AlertDialogOverlay
+      onPointerDown={(e) => { pressStartedOnOverlay.current = e.target === e.currentTarget }}
+      onClick={(e) => {
+        const wholeTapOnOverlay = pressStartedOnOverlay.current && e.target === e.currentTarget
+        pressStartedOnOverlay.current = false
+        if (wholeTapOnOverlay) onOverlayClick?.()
+      }}
+    />
     <AlertDialogPrimitive.Content
       ref={ref}
       className={cn(
@@ -40,7 +54,8 @@ const AlertDialogContent = React.forwardRef<
       {...props}
     />
   </AlertDialogPortal>
-))
+  )
+})
 AlertDialogContent.displayName = AlertDialogPrimitive.Content.displayName
 
 const AlertDialogHeader = ({

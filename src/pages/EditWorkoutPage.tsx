@@ -9,6 +9,8 @@ import { ArrowLeft, Save } from 'lucide-react';
 import { useGymStore } from '@/store/useGymStore';
 import { useFlushSets } from '@/hooks/useFlushSets';
 import { WorkoutExercises } from '@/components/workout/WorkoutExercises';
+import { EmptyWorkoutDialog } from '@/components/workout/FinishDialogs';
+import { isWorkoutEmpty } from '@/lib/sets';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from '@/i18n/useTranslation';
 
@@ -22,7 +24,7 @@ export function EditWorkoutPage() {
   const { toast } = useToast();
   const { flushOrConfirm, flushDialog } = useFlushSets();
   const { t } = useTranslation();
-  const { getWorkout, updateWorkout } = useGymStore();
+  const { getWorkout, updateWorkout, deleteWorkout } = useGymStore();
   const workout = id ? getWorkout(id) : null;
 
   const [name, setName] = useState(workout?.name ?? '');
@@ -30,8 +32,13 @@ export function EditWorkoutPage() {
   const [minutes, setMinutes] = useState(workout?.duration ? String(Math.round(workout.duration / 60)) : '');
   const [notes, setNotes] = useState(workout?.notes ?? '');
   const [saving, setSaving] = useState(false);
+  const [emptyOpen, setEmptyOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteFailed, setDeleteFailed] = useState(false);
 
   if (!workout) {
+    // The workout has just been deleted and we are about to navigate away: render nothing, not "not found".
+    if (deleting) return null;
     return (
       <div className="py-12 text-center">
         <p className="text-muted-foreground">{t('workoutDetail.notFound')}</p>
@@ -54,12 +61,21 @@ export function EditWorkoutPage() {
         return;
       }
       const parsedMinutes = parseInt(minutes, 10);
+      // The details are saved first, so name, date, duration and notes are never lost, whatever happens to the sets.
       await updateWorkout(workout.id, {
         name: name.trim(),
         date: date || workout.date,
         duration: isNaN(parsedMinutes) ? undefined : parsedMinutes * 60,
         notes,
       });
+      // A finished workout may not stay without any set: offer to delete it instead (the details are saved already).
+      const current = useGymStore.getState().getWorkout(workout.id) ?? workout;
+      if (workout.completed && isWorkoutEmpty(current)) {
+        setDeleteFailed(false);
+        setEmptyOpen(true);
+        setSaving(false);
+        return;
+      }
       toast({ title: t('editWorkout.saved') });
       navigate(`/workouts/${workout.id}`);
     } catch {
@@ -69,6 +85,23 @@ export function EditWorkoutPage() {
       });
       setSaving(false);
     }
+  };
+
+  const handleDeleteEmpty = async () => {
+    if (deleting) return;
+    setDeleting(true);
+    setDeleteFailed(false);
+    try {
+      await deleteWorkout(workout.id);
+    } catch {
+      // The workout is still in the store, so the page simply renders again.
+      setDeleting(false);
+      setDeleteFailed(true);
+      toast({ title: t('emptyWorkout.deleteFailed'), variant: 'destructive' });
+      return;
+    }
+    toast({ title: t('emptyWorkout.deleted') });
+    navigate('/workouts');
   };
 
   return (
@@ -137,6 +170,14 @@ export function EditWorkoutPage() {
 
       <WorkoutExercises workout={workout} initiallyExpanded="none" />
       {flushDialog}
+      <EmptyWorkoutDialog
+        open={emptyOpen}
+        busy={deleting}
+        failed={deleteFailed}
+        variant="edit"
+        onContinue={() => setEmptyOpen(false)}
+        onConfirm={handleDeleteEmpty}
+      />
     </div>
   );
 }

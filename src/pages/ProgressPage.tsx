@@ -23,6 +23,7 @@ import { SummaryTiles } from '@/components/progress/SummaryTiles';
 import { ProgressChart, type ChartView } from '@/components/progress/ProgressChart';
 import { RecordHistory } from '@/components/progress/RecordHistory';
 import { OneRmInfo } from '@/components/progress/OneRmInfo';
+import { countsAsWorkout, hasSetValues } from '@/lib/sets';
 import {
   formatNumber,
   formatShortDate,
@@ -63,9 +64,10 @@ export function ProgressPage() {
   const { performedExercises, latestExerciseId } = useMemo(() => {
     const lastDate = new Map<string, string>();
     workouts
-      .filter((w) => w.completed)
+      .filter(countsAsWorkout)
       .forEach((w) =>
         w.exercises.forEach((we) => {
+          if (!we.sets.some(hasSetValues)) return; // an exercise without any logged set was not performed
           const prev = lastDate.get(we.exerciseId);
           if (!prev || w.date > prev) lastDate.set(we.exerciseId, w.date);
         })

@@ -503,6 +503,18 @@ export const translations = {
     'sync.saving': 'Zapisywanie…',
     'sync.error': 'Błąd zapisu',
     'sync.retry': 'Ponów',
+
+    // S3 active workout
+    'emptyWorkout.title': 'Zakończyć pusty trening?',
+    'emptyWorkout.desc': 'Nie zarejestrowano żadnej serii. Zakończenie treningu spowoduje jego usunięcie.',
+    'emptyWorkout.confirm': 'Zakończ i usuń',
+    'emptyWorkout.continue': 'Kontynuuj trening',
+    'emptyWorkout.edit.title': 'Trening bez serii',
+    'emptyWorkout.edit.desc': 'Ten trening nie ma żadnej serii, więc nie można go zapisać jako ukończonego. Zmiany nazwy, daty, czasu i notatek zostały już zapisane. Możesz go usunąć albo wrócić i dodać serie.',
+    'emptyWorkout.edit.confirm': 'Zapisz i usuń',
+    'emptyWorkout.edit.continue': 'Wróć do edycji',
+    'emptyWorkout.deleteFailed': 'Nie udało się usunąć treningu. Spróbuj ponownie.',
+    'emptyWorkout.deleted': 'Pusty trening został usunięty',
   },
 
   en: {
@@ -1009,6 +1021,18 @@ export const translations = {
     'sync.saving': 'Saving…',
     'sync.error': 'Save error',
     'sync.retry': 'Retry',
+
+    // S3 active workout
+    'emptyWorkout.title': 'Finish an empty workout?',
+    'emptyWorkout.desc': 'No set was logged. Finishing the workout will delete it.',
+    'emptyWorkout.confirm': 'Finish and delete',
+    'emptyWorkout.continue': 'Continue workout',
+    'emptyWorkout.edit.title': 'Workout without sets',
+    'emptyWorkout.edit.desc': 'This workout has no sets, so it cannot be saved as finished. Your changes to the name, date, duration and notes are already saved. You can delete it or go back and add sets.',
+    'emptyWorkout.edit.confirm': 'Save and delete',
+    'emptyWorkout.edit.continue': 'Back to editing',
+    'emptyWorkout.deleteFailed': 'Could not delete the workout. Please try again.',
+    'emptyWorkout.deleted': 'Empty workout deleted',
   },
 } as const;
 
