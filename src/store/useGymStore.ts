@@ -13,6 +13,7 @@ import { workoutApi, exerciseApi, profileApi, migrateApi } from '@/api/workoutSe
 import { createWriteQueue, isRetryableError, type SyncStatus } from './setWriteQueue';
 import { clearClockState } from '@/lib/workoutClock';
 import { findEmptySets } from '@/lib/sets';
+import { applyOrder, sameOrder } from '@/lib/reorder';
 import {
   INITIAL_LOAD_STATE,
   classifyLoadError,
@@ -24,6 +25,13 @@ import {
 } from '@/lib/loadState';
 
 export { SetSaveError, type SyncStatus } from './setWriteQueue';
+
+export interface ReorderProblem {
+  workoutId: string;
+  /** 'unsaved': retries ran out, the new order is still on screen and "Retry" sends it again.
+   *  'rolledBack': the server refused the order (4xx); the previous order was put back. */
+  kind: 'unsaved' | 'rolledBack';
+}
 
 interface GymState {
   // Data
@@ -61,6 +69,16 @@ interface GymState {
   addExerciseToWorkout: (workoutId: string, exerciseId: string) => Promise<string>;
   /** Removes right away and puts the exercise back (and rethrows) if the server refuses. */
   removeExerciseFromWorkout: (workoutId: string, workoutExerciseId: string) => Promise<void>;
+
+  /**
+   * Puts the exercises of a workout in the given order (ids of ALL its exercises, first = first on screen).
+   * Applies at once and saves shortly after; quick consecutive calls are saved as one request with the latest order,
+   * never two at a time (see orderQueue). Not saved yet = counted in syncStatus; see reorderProblem for failures.
+   */
+  reorderExercises: (workoutId: string, orderedIds: string[]) => void;
+  /** Set when the order of a workout could not be saved (kept on screen, retry possible) or was rolled back. */
+  reorderProblem: ReorderProblem | null;
+  dismissReorderProblem: () => void;
 
   // Set operations
   addSetToWorkoutExercise: (workoutId: string, workoutExerciseId: string) => Promise<void>;
@@ -111,9 +129,163 @@ const setWriteQueue = createWriteQueue<Set>({
     }
   },
   isRetryable: (err) => (err as any)?.response?.status === 404 || isRetryableError(err),
-  onStatusChange: (syncStatus) => useGymStore.setState({ syncStatus }),
+  onStatusChange: (status) => { setStatus = status; publishSyncStatus(); },
   onFailure: (_setId, err: any) => useGymStore.setState({ error: err?.message ?? 'Could not save set' }),
 });
+
+// The order of exercises goes through its own queue, keyed by workout id: the payload only says "the order changed"
+// (the latest one wins when edits are merged), and what is really sent is the order in the store at that moment,
+// after any add/remove of an exercise of that workout that is still on its way has finished (see settleStructural).
+type OrderPayload = { order: string[] };
+/**
+ * The order (and so the set of exercises) the server is known to have, per workout. Filled from every load of the workout,
+ * updated by every successful add / remove / order save. A refused or discarded move goes back to it.
+ */
+const serverOrders = new Map<string, string[]>();
+
+/**
+ * Logical clock for "which data is newer". Every load of workouts takes a ticket before its request starts; every
+ * move and every successful order save stamps the workout. A response whose ticket is older than the stamp was
+ * produced before that move/save and must not put the old order back (a slow GET finishing after the PUT).
+ */
+let orderTick = 0;
+const orderTouched = new Map<string, number>();
+const touchOrder = (workoutId: string) => { orderTouched.set(workoutId, ++orderTick); };
+
+/** Adds/removals of exercises that are still being sent: an order request must not overtake them. */
+const structuralOps = new Map<string, Promise<unknown>[]>();
+function trackStructural<T>(workoutId: string, op: Promise<T>): Promise<T> {
+  const settled = op.then(() => undefined, () => undefined);
+  structuralOps.set(workoutId, [...(structuralOps.get(workoutId) ?? []), settled]);
+  void settled.then(() => {
+    const left = (structuralOps.get(workoutId) ?? []).filter((p) => p !== settled);
+    if (left.length) structuralOps.set(workoutId, left);
+    else structuralOps.delete(workoutId);
+  });
+  return op;
+}
+async function settleStructural(workoutId: string): Promise<void> {
+  for (let ops = structuralOps.get(workoutId); ops?.length; ops = structuralOps.get(workoutId)) {
+    await Promise.all(ops);
+  }
+}
+
+const orderQueue = createWriteQueue<OrderPayload>({
+  debounceMs: 250,
+  send: async (workoutId, _payload, { signal }) => {
+    // Otherwise the request could list an exercise the server does not have yet, or miss one it still has (=> 400).
+    await settleStructural(workoutId);
+    const ids = exerciseIdsInStore(workoutId);
+    if (!ids) return; // the workout is gone, nothing to save
+    await workoutApi.reorderExercises(workoutId, ids, { signal });
+    serverOrders.set(workoutId, ids);
+    touchOrder(workoutId);
+    if (useGymStore.getState().reorderProblem?.workoutId === workoutId) useGymStore.setState({ reorderProblem: null });
+  },
+  onStatusChange: (status) => { orderStatus = status; publishSyncStatus(); },
+  onFailure: (workoutId, err) => {
+    if (isRetryableError(err)) {
+      // Retries ran out (offline?). The new order stays on screen; "Retry" / flush sends it again.
+      useGymStore.setState({ reorderProblem: { workoutId, kind: 'unsaved' } });
+      return;
+    }
+    // The server will not take this order (e.g. an exercise was added or removed elsewhere). Show what the server has.
+    if (serverOrders.has(workoutId)) {
+      rollbackOrder(workoutId);
+      orderQueue.drop([workoutId]);
+      useGymStore.setState({ reorderProblem: { workoutId, kind: 'rolledBack' } });
+      // The known order may be outdated too (that is probably why it was refused): check with the server.
+      void refreshExercisesFromServer(workoutId).catch(() => {});
+    } else {
+      // Nothing trustworthy to go back to: stay "failed" (Retry / Discard work) until the server has told us the truth.
+      useGymStore.setState({ reorderProblem: { workoutId, kind: 'unsaved' } });
+      void refreshExercisesFromServer(workoutId, { force: true }).then((applied) => {
+        if (!applied) return;
+        orderQueue.drop([workoutId]);
+        useGymStore.setState({ reorderProblem: { workoutId, kind: 'rolledBack' } });
+      }, () => { /* still failed and visible; the user can retry or discard */ });
+    }
+  },
+});
+
+const NO_SYNC: SyncStatus = { pending: 0, inFlight: 0, failed: 0 };
+let setStatus = NO_SYNC;
+let orderStatus = NO_SYNC;
+/** One status for the indicator: set writes and order writes together. */
+function publishSyncStatus() {
+  useGymStore.setState({
+    syncStatus: {
+      pending: setStatus.pending + orderStatus.pending,
+      inFlight: setStatus.inFlight + orderStatus.inFlight,
+      failed: setStatus.failed + orderStatus.failed,
+    },
+  });
+}
+
+function exerciseIdsInStore(workoutId: string): string[] | null {
+  const workout = useGymStore.getState().workouts.find((w) => w.id === workoutId);
+  return workout ? workout.exercises.map((e) => e.id) : null;
+}
+
+function setExerciseOrder(workout: Workout, orderedIds: string[]) {
+  workout.exercises = applyOrder(workout.exercises, orderedIds);
+  workout.exercises.forEach((e, i) => { e.order = i; });
+}
+
+/** Puts the order the server is known to have back on screen. Returns false when there is none to go back to. */
+function rollbackOrder(workoutId: string): boolean {
+  const base = serverOrders.get(workoutId);
+  if (!base) return false;
+  useGymStore.setState((state) => {
+    const workout = state.workouts.find((w) => w.id === workoutId);
+    if (workout) setExerciseOrder(workout, base);
+  });
+  return true;
+}
+
+/**
+ * Asks the server for the workout and takes over its list and order of exercises (the exercise objects already on
+ * screen are kept, so unsaved set edits survive). Ignored if the user moved again meanwhile (and, unless `force`, while
+ * a move is unsaved). Resolves with whether it was applied.
+ */
+async function refreshExercisesFromServer(workoutId: string, { force = false } = {}): Promise<boolean> {
+  const ticket = ++orderTick;
+  const fresh = await workoutApi.get(workoutId);
+  if ((orderTouched.get(workoutId) ?? 0) > ticket || (!force && orderQueue.hasUnsaved(workoutId))) return false;
+  serverOrders.set(workoutId, fresh.exercises.map((e) => e.id));
+  useGymStore.setState((state) => {
+    const workout = state.workouts.find((w) => w.id === workoutId);
+    if (!workout) return;
+    const local = new Map(workout.exercises.map((e) => [e.id, e]));
+    workout.exercises = fresh.exercises.map((e) => local.get(e.id) ?? e);
+    workout.exercises.forEach((e, i) => { e.order = i; });
+  });
+  return true;
+}
+
+/** Goes back to the server's order for a move that is given up (discarded): at once if known, else after asking the server. */
+function restoreServerOrder(workoutId: string) {
+  if (!rollbackOrder(workoutId)) void refreshExercisesFromServer(workoutId, { force: true }).catch(() => {});
+}
+
+/**
+ * Workouts that arrived from the server, with the screen's order kept for every workout whose order the response may
+ * not know about: a move is still unsaved, or the move/save happened after `ticket` (the request started before it,
+ * so it can carry the old order even though the save has completed by now). Other workouts become the new "known server order".
+ */
+function reconcileFetched(fetched: Workout[], ticket: number): Workout[] {
+  const local = new Map(useGymStore.getState().workouts.map((w) => [w.id, w]));
+  return fetched.map((workout) => {
+    const mine = local.get(workout.id);
+    const outdated = orderQueue.hasUnsaved(workout.id) || (orderTouched.get(workout.id) ?? 0) > ticket;
+    if (!mine || !outdated) {
+      serverOrders.set(workout.id, workout.exercises.map((e) => e.id));
+      return workout;
+    }
+    const kept = applyOrder(workout.exercises, mine.exercises.map((e) => e.id));
+    return { ...workout, exercises: kept.map((e, i) => ({ ...e, order: i })) };
+  });
+}
 
 function setExistsInStore(setId: string): boolean {
   return useGymStore.getState().workouts.some((w) => w.exercises.some((ex) => ex.sets.some((s) => s.id === setId)));
@@ -129,18 +301,31 @@ function dropPendingSaves(setIds: string[]) {
  * Rejects with SetSaveError if something could not be saved: callers that close or leave a workout
  * must catch it, tell the user and stay where they are.
  */
-export function flushPendingSets(): Promise<void> {
-  return setWriteQueue.flush();
+export async function flushPendingSets(): Promise<void> {
+  // Sets and the order of exercises are independent writes: send both at once, report the first failure.
+  const results = await Promise.allSettled([setWriteQueue.flush(), orderQueue.flush()]);
+  const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+  if (failed) throw failed.reason;
 }
 
 /** Tries again to save everything that failed (same as flushPendingSets). For a "Error – retry" button. */
 export function retryFailedSets(): Promise<void> {
-  return setWriteQueue.retryFailed();
+  return flushPendingSets();
 }
 
-/** Gives up on writes that failed; the server keeps its older values. */
+/** Gives up on writes that failed; the server keeps its older values (a discarded move goes back on screen). */
 export function discardFailedSets(): void {
+  for (const workoutId of orderQueue.getFailedIds()) restoreServerOrder(workoutId);
+  orderQueue.discardFailed();
   setWriteQueue.discardFailed();
+  if (useGymStore.getState().reorderProblem) useGymStore.setState({ reorderProblem: null });
+}
+
+/** Gives up on the unsaved move of ONE workout and shows the server's order again (the banner's "Discard change"). */
+export function discardFailedOrder(workoutId: string): void {
+  restoreServerOrder(workoutId);
+  orderQueue.drop([workoutId]);
+  if (useGymStore.getState().reorderProblem?.workoutId === workoutId) useGymStore.setState({ reorderProblem: null });
 }
 
 /** Counts of set writes waiting / running / failed. Use as `useSyncStatus()` in components. */
@@ -149,16 +334,17 @@ export function useSyncStatus(): SyncStatus {
 }
 
 if (typeof document !== 'undefined') {
-  const quietly = () => { setWriteQueue.flush().catch(() => { /* failure is already in syncStatus */ }); };
+  const quietly = () => { flushPendingSets().catch(() => { /* failure is already in syncStatus */ }); };
+  const hasFailed = () => useGymStore.getState().syncStatus.failed > 0;
   // iOS can suspend the PWA at any moment; push edits out as soon as it goes to the background.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') quietly();
     // Coming back (or getting the network back) is a good moment to retry what failed.
-    else if (setWriteQueue.getStatus().failed > 0) quietly();
+    else if (hasFailed()) quietly();
   });
   window.addEventListener('pagehide', quietly);
   window.addEventListener('online', () => {
-    if (setWriteQueue.getStatus().failed > 0) quietly();
+    if (hasFailed()) quietly();
   });
 }
 
@@ -216,9 +402,11 @@ export const useGymStore = create<GymState>()(
     error: null,
     loadState: initialLoadState(),
     syncStatus: { pending: 0, inFlight: 0, failed: 0 },
+    reorderProblem: null,
 
     // Data fetching
     fetchWorkouts: async () => {
+      const ticket = ++orderTick;
       set((state) => { state.loadState.workouts = loadStarted(state.loadState.workouts); });
       try {
         // One big first page keeps the common case to a single request; the rest (if any) is fetched in parallel.
@@ -233,8 +421,9 @@ export const useGymStore = create<GymState>()(
           for (const page of rest) for (const w of page.workouts) if (!byId.has(w.id)) byId.set(w.id, w);
           workouts = [...byId.values()];
         }
+        const merged = reconcileFetched(workouts, ticket);
         set((state) => {
-          state.workouts = workouts;
+          state.workouts = merged;
           state.loadState.workouts = loadSucceeded();
         });
       } catch (err: any) {
@@ -310,6 +499,7 @@ export const useGymStore = create<GymState>()(
     // Workout CRUD
     addWorkout: async (workout) => {
       const created = await workoutApi.create(workout);
+      serverOrders.set(created.id, created.exercises.map((e) => e.id));
       set((state) => {
         state.workouts.unshift(created);
       });
@@ -317,6 +507,7 @@ export const useGymStore = create<GymState>()(
     },
 
     updateWorkout: async (id, updates) => {
+      const ticket = ++orderTick;
       const updated = await workoutApi.update(id, {
         name: updates.name,
         date: updates.date,
@@ -324,10 +515,11 @@ export const useGymStore = create<GymState>()(
         completed: updates.completed,
         notes: updates.notes,
       });
+      const merged = reconcileFetched([updated], ticket)[0];
       set((state) => {
         const idx = state.workouts.findIndex((w) => w.id === id);
         if (idx >= 0) {
-          state.workouts[idx] = updated;
+          state.workouts[idx] = merged;
         }
       });
     },
@@ -336,6 +528,9 @@ export const useGymStore = create<GymState>()(
       const setIds = get().workouts.find((w) => w.id === id)?.exercises.flatMap((e) => e.sets.map((s) => s.id)) ?? [];
       await workoutApi.delete(id);
       dropPendingSaves(setIds);
+      orderQueue.drop([id]);
+      serverOrders.delete(id);
+      orderTouched.delete(id);
       clearClockState(localStorage, id);
       set((state) => {
         state.workouts = state.workouts.filter((w) => w.id !== id);
@@ -373,46 +568,75 @@ export const useGymStore = create<GymState>()(
     },
 
     // Workout Exercise operations
-    addExerciseToWorkout: async (workoutId, exerciseId) => {
-      const we = await workoutApi.addExercise(workoutId, exerciseId);
-      set((state) => {
-        const workout = state.workouts.find((w) => w.id === workoutId);
-        if (workout) {
-          workout.exercises.push(we);
-          workout.updatedAt = new Date().toISOString();
-        }
-      });
-      return we.id;
-    },
-
-    removeExerciseFromWorkout: async (workoutId, workoutExerciseId) => {
-      const before = get().workouts.find((w) => w.id === workoutId);
-      const index = before?.exercises.findIndex((e) => e.id === workoutExerciseId) ?? -1;
-      if (!before || index < 0) return;
-      const removed = before.exercises[index];
-
-      dropPendingSaves(removed.sets.map((s) => s.id));
-      set((state) => {
-        const workout = state.workouts.find((w) => w.id === workoutId);
-        if (workout) workout.exercises.splice(index, 1);
-      });
-
-      try {
-        await workoutApi.removeExercise(workoutId, workoutExerciseId);
+    addExerciseToWorkout: (workoutId, exerciseId) =>
+      trackStructural(workoutId, (async () => {
+        const we = await workoutApi.addExercise(workoutId, exerciseId);
+        const known = serverOrders.get(workoutId);
+        if (known && !known.includes(we.id)) serverOrders.set(workoutId, [...known, we.id]);
         set((state) => {
           const workout = state.workouts.find((w) => w.id === workoutId);
-          if (workout) workout.updatedAt = new Date().toISOString();
-        });
-      } catch (err) {
-        set((state) => {
-          const workout = state.workouts.find((w) => w.id === workoutId);
-          if (workout && !workout.exercises.some((e) => e.id === removed.id)) {
-            workout.exercises.splice(Math.min(index, workout.exercises.length), 0, removed);
+          if (workout) {
+            workout.exercises.push(we);
+            workout.updatedAt = new Date().toISOString();
           }
         });
-        throw err;
-      }
+        return we.id;
+      })()),
+
+    removeExerciseFromWorkout: (workoutId, workoutExerciseId) =>
+      trackStructural(workoutId, (async () => {
+        const before = get().workouts.find((w) => w.id === workoutId);
+        const index = before?.exercises.findIndex((e) => e.id === workoutExerciseId) ?? -1;
+        if (!before || index < 0) return;
+        const removed = before.exercises[index];
+
+        dropPendingSaves(removed.sets.map((s) => s.id));
+        set((state) => {
+          const workout = state.workouts.find((w) => w.id === workoutId);
+          if (workout) workout.exercises.splice(index, 1);
+        });
+
+        try {
+          await workoutApi.removeExercise(workoutId, workoutExerciseId);
+          const known = serverOrders.get(workoutId);
+          if (known) serverOrders.set(workoutId, known.filter((id) => id !== workoutExerciseId));
+          set((state) => {
+            const workout = state.workouts.find((w) => w.id === workoutId);
+            if (workout) workout.updatedAt = new Date().toISOString();
+          });
+        } catch (err) {
+          set((state) => {
+            const workout = state.workouts.find((w) => w.id === workoutId);
+            if (workout && !workout.exercises.some((e) => e.id === removed.id)) {
+              workout.exercises.splice(Math.min(index, workout.exercises.length), 0, removed);
+            }
+          });
+          throw err;
+        }
+      })()),
+
+    reorderExercises: (workoutId, orderedIds) => {
+      const workout = get().workouts.find((w) => w.id === workoutId);
+      if (!workout) return;
+      const current = workout.exercises.map((e) => e.id);
+      const next = applyOrder(workout.exercises, orderedIds).map((e) => e.id);
+      if (sameOrder(current, next)) return;
+
+      // No fallback guess for the server's order: if it is not known (see serverOrders) a refused move asks the server.
+      touchOrder(workoutId);
+      set((state) => {
+        const w = state.workouts.find((x) => x.id === workoutId);
+        if (w) {
+          setExerciseOrder(w, next);
+          w.updatedAt = new Date().toISOString();
+        }
+        if (state.reorderProblem?.workoutId === workoutId) state.reorderProblem = null;
+      });
+      orderQueue.enqueue(workoutId, { order: next });
     },
+
+    // An order that is still failing stays visible (see the banner): only Retry or Discard clear it.
+    dismissReorderProblem: () => set((state) => { if (state.reorderProblem?.kind !== 'unsaved') state.reorderProblem = null; }),
 
     // Set operations
     addSetToWorkoutExercise: async (workoutId, workoutExerciseId) => {

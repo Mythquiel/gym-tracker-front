@@ -115,7 +115,8 @@ function mapWorkout(w: WorkoutResponse): Workout {
     id: w.id,
     name: w.name,
     date: w.date,
-    exercises: (w.exercises || []).map(mapWorkoutExercise),
+    // The server sends them sorted; sorting again (stable) keeps the order right even if that ever changes.
+    exercises: (w.exercises || []).map(mapWorkoutExercise).sort((a, b) => a.order - b.order),
     duration: w.duration ?? undefined,
     completed: w.completed,
     notes: w.notes ?? undefined,
@@ -161,6 +162,11 @@ export const workoutApi = {
 
   removeExercise: async (workoutId: string, workoutExerciseId: string): Promise<void> => {
     await api.delete(`/api/workouts/${workoutId}/exercises/${workoutExerciseId}`);
+  },
+
+  /** Saves the order of ALL exercises of the workout (first id = first on screen). Repeating it is harmless. */
+  reorderExercises: async (workoutId: string, workoutExerciseIds: string[], config?: { signal?: AbortSignal }): Promise<void> => {
+    await api.put(`/api/workouts/${workoutId}/exercises/order`, { workoutExerciseIds }, config);
   },
 
   addSet: async (workoutId: string, workoutExerciseId: string, set: Partial<Set>): Promise<Set> => {
