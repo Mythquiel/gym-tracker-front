@@ -515,6 +515,15 @@ export const translations = {
     'emptyWorkout.edit.continue': 'Wróć do edycji',
     'emptyWorkout.deleteFailed': 'Nie udało się usunąć treningu. Spróbuj ponownie.',
     'emptyWorkout.deleted': 'Pusty trening został usunięty',
+
+    // GYM-19 reorder
+    'reorder.handle': 'Zmień kolejność: {name}, pozycja {position} z {total}',
+    'reorder.moveUp': 'Przesuń w górę',
+    'reorder.moveDown': 'Przesuń w dół',
+    'reorder.moved': '{name}: pozycja {position} z {total}',
+    'reorder.failed': 'Nie udało się zapisać nowej kolejności ćwiczeń.',
+    'reorder.rolledBack': 'Nie udało się zmienić kolejności. Przywrócono poprzednią.',
+    'reorder.dismiss': 'Zamknij komunikat',
   },
 
   en: {
@@ -1033,6 +1042,14 @@ export const translations = {
     'emptyWorkout.edit.continue': 'Back to editing',
     'emptyWorkout.deleteFailed': 'Could not delete the workout. Please try again.',
     'emptyWorkout.deleted': 'Empty workout deleted',
+    // GYM-19 reorder
+    'reorder.handle': 'Reorder: {name}, position {position} of {total}',
+    'reorder.moveUp': 'Move up',
+    'reorder.moveDown': 'Move down',
+    'reorder.moved': '{name}: position {position} of {total}',
+    'reorder.failed': 'The new exercise order could not be saved.',
+    'reorder.rolledBack': 'The order could not be changed. The previous order was restored.',
+    'reorder.dismiss': 'Dismiss message',
   },
 } as const;
 

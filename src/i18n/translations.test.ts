@@ -11,3 +11,19 @@ describe('empty-workout texts', () => {
     }
   });
 });
+
+describe('reorder texts (GYM-19)', () => {
+  const keys = (lang: 'pl' | 'en') => Object.keys(translations[lang]).filter((k) => k.startsWith('reorder.')).sort();
+  it('exist in both languages with the same keys and placeholders', () => {
+    expect(keys('pl').length).toBeGreaterThanOrEqual(7);
+    expect(keys('en')).toEqual(keys('pl'));
+    const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort().join();
+    for (const k of keys('pl')) {
+      const pl = (translations.pl as Record<string, string>)[k];
+      const en = (translations.en as Record<string, string>)[k];
+      expect(pl.trim().length).toBeGreaterThan(0);
+      expect(en.trim().length).toBeGreaterThan(0);
+      expect(placeholders(en)).toBe(placeholders(pl));
+    }
+  });
+});

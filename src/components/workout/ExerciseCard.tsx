@@ -12,6 +12,8 @@ import { translateMuscle } from '@/lib/translations';
 import { formatDuration } from '@/lib/utils';
 import { formatDistanceKm, hasDistance } from '@/lib/exerciseFlags';
 import { ExerciseDetailDialog } from '@/components/exercise/ExerciseDetailDialog';
+import { ReorderHandle, type ReorderControls } from './ReorderHandle';
+import { cn } from '@/lib/utils';
 
 interface ExerciseCardProps {
   workoutExercise: WorkoutExercise;
@@ -21,6 +23,8 @@ interface ExerciseCardProps {
   onUpdateSet: (setId: string, updates: Partial<Set>) => void;
   onDeleteSet: (setId: string) => void;
   onRemove: () => void;
+  /** Drag handle + move up/down menu. Left out when there is nothing to reorder (one exercise). */
+  reorder?: ReorderControls;
 }
 
 /** "60×8", "×8" or "45 s": one short token per set for the minimised summary. */
@@ -43,6 +47,7 @@ export function ExerciseCard({
   onUpdateSet,
   onDeleteSet,
   onRemove,
+  reorder,
 }: ExerciseCardProps) {
   const { exercise, sets } = workoutExercise;
   const isCardio = exercise.category === 'cardio';
@@ -54,7 +59,9 @@ export function ExerciseCard({
 
   return (
     <>
-      <Card id={`we-${workoutExercise.id}`} className="scroll-mt-4 sm:scroll-mt-40">
+      <Card id={`we-${workoutExercise.id}`} className="relative scroll-mt-4 sm:scroll-mt-40">
+        {/* Always first and always in the same place of the tree, so it stays mounted (and keeps the pointer) when the card opens/closes. */}
+        {reorder && <ReorderHandle name={exercise.name} controls={reorder} />}
         {!expanded ? (
           // Minimised: one tappable row with the name and a one-line summary of the sets.
           <button
@@ -62,7 +69,10 @@ export function ExerciseCard({
             onClick={onToggle}
             aria-expanded={false}
             aria-label={`${t('exerciseCard.expand')}: ${exercise.name}`}
-            className="flex min-h-16 w-full items-center gap-3 rounded-xl p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={cn(
+              'flex min-h-16 w-full items-center gap-3 rounded-xl p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              reorder && 'pl-11',
+            )}
           >
             {exercise.imageUrl && (
               <img src={exercise.imageUrl} alt="" className="h-10 w-10 flex-shrink-0 rounded-md object-cover" />
@@ -92,7 +102,7 @@ export function ExerciseCard({
           </button>
         ) : (
           <>
-            <CardHeader className="pb-3">
+            <CardHeader className={cn('pb-3', reorder && 'pl-11 sm:pl-12')}>
               <div className="flex items-start justify-between gap-2 sm:gap-4">
                 <div className="flex min-w-0 flex-1 items-start gap-3">
                   {exercise.imageUrl && (

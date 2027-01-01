@@ -266,3 +266,26 @@ describe('reorderExercises: other data arriving', () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+describe('retryFailedSets (the "Retry" buttons)', () => {
+  it('retries a failed order save too', async () => {
+    const { retryFailedSets } = await import('./useGymStore');
+    reorder(['b', 'a', 'c', 'd']);
+    const first = flushPendingSets().then(() => 'ok', () => 'failed');
+    await settle();
+    calls[0].reject(httpError(500));
+    await vi.advanceTimersByTimeAsync(500); calls[1].reject(httpError(500));
+    await vi.advanceTimersByTimeAsync(1500); calls[2].reject(httpError(500));
+    await vi.advanceTimersByTimeAsync(4000); calls[3].reject(httpError(500));
+    await settle();
+    expect(await first).toBe('failed');
+    expect(useGymStore.getState().syncStatus.failed).toBe(1);
+
+    const retry = retryFailedSets();
+    await settle();
+    expect(calls).toHaveLength(5);
+    calls[4].resolve();
+    await retry;
+    expect(useGymStore.getState().syncStatus).toEqual({ pending: 0, inFlight: 0, failed: 0 });
+  });
+});

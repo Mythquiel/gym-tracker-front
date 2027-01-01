@@ -216,7 +216,7 @@ export async function flushPendingSets(): Promise<void> {
 
 /** Tries again to save everything that failed (same as flushPendingSets). For a "Error – retry" button. */
 export function retryFailedSets(): Promise<void> {
-  return setWriteQueue.retryFailed();
+  return flushPendingSets();
 }
 
 /** Gives up on writes that failed; the server keeps its older values (a discarded move goes back on screen). */
