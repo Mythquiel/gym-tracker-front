@@ -46,6 +46,8 @@ import {
 } from '@/lib/exerciseFilters';
 import { useExerciseList, type ExerciseSegment } from '@/hooks/useExerciseList';
 import { useScrollParent } from '@/hooks/useScrollParent';
+import { useHeldKeyboardInset } from '@/hooks/useHeldKeyboardInset';
+import { isSearchSubmit } from '@/lib/keyboardViewport';
 import { ExerciseCard } from '@/components/exercise/ExerciseCard';
 import { ExerciseFilterSheet } from '@/components/exercise/ExerciseFilterSheet';
 import { ExerciseSegments } from '@/components/exercise/ExerciseSegments';
@@ -100,6 +102,8 @@ export function ExerciseLibraryPage() {
   const pageRef = useRef<HTMLDivElement>(null);
   const listAnchorRef = useRef<HTMLDivElement>(null);
   const scrollElement = useScrollParent(pageRef);
+  const listSectionRef = useRef<HTMLDivElement>(null);
+  useHeldKeyboardInset(scrollElement, listSectionRef);
   const columns = useColumns();
 
   const [newExercise, setNewExercise] = useState({
@@ -265,7 +269,11 @@ export function ExerciseLibraryPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               // The search key closes the keyboard; the phrase and the results stay.
-              onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+              onKeyDown={(e) => {
+                if (!isSearchSubmit(e)) return; // not while an IME composition is being confirmed
+                e.preventDefault();
+                e.currentTarget.blur();
+              }}
               className="h-11 pl-10 pr-10 text-base"
             />
             {search && (
@@ -317,8 +325,9 @@ export function ExerciseLibraryPage() {
         </div>
       </div>
 
-      {/* iOS does not shrink the page for the keyboard: the bottom padding lets the last results scroll above it. */}
-      <div className="mt-3 space-y-3 pb-[var(--kb-inset,0px)]">
+      {/* With a keyboard open the page is not shorter (iOS): bottom padding, kept until the scroll position no longer
+          needs it, lets the last results scroll above the keyboard without the list jumping when it closes. */}
+      <div ref={listSectionRef} className="mt-3 space-y-3">
         <ExerciseSegments
           value={activeSegment}
           onChange={setSegment}
