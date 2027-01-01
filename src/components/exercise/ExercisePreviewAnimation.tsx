@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Dumbbell } from 'lucide-react';
 import { useTranslation } from '@/i18n/useTranslation';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
-import { previewAnimationPlan, type ImageLoadState } from '@/lib/exercisePreview';
+import { imageStateFromElement, previewAnimationPlan, type ImageLoadState } from '@/lib/exercisePreview';
 
 /** How long each position (start / peak) is shown. */
 const FRAME_MS = 1200;
@@ -35,12 +35,13 @@ export function ExercisePreviewAnimation({ imageUrl, imageUrlPeak }: ExercisePre
   });
 
   // An image that finished before React attached the handlers (cache) would otherwise stay on the skeleton.
+  // Runs again when the peak picture mounts later (motion setting changed while the preview is open).
   useEffect(() => {
-    const img = startRef.current;
-    if (img?.complete) setStartState(img.naturalWidth > 0 ? 'loaded' : 'error');
-    const peak = peakRef.current;
-    if (peak?.complete) setPeakState(peak.naturalWidth > 0 ? 'loaded' : 'error');
-  }, []);
+    const start = startRef.current && imageStateFromElement(startRef.current, imageUrl);
+    if (start) setStartState((s) => (s === 'loading' ? start : s));
+    const peak = peakRef.current && imageUrlPeak ? imageStateFromElement(peakRef.current, imageUrlPeak) : null;
+    if (peak) setPeakState((s) => (s === 'loading' ? peak : s));
+  }, [imageUrl, imageUrlPeak, wantsPeak]);
 
   useEffect(() => {
     if (!animating) {
