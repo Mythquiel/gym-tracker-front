@@ -16,9 +16,19 @@ import { ExerciseSegments } from './ExerciseSegments';
 import { FavouriteButton } from './FavouriteButton';
 import { VirtualExerciseList } from './VirtualExerciseList';
 import { useExerciseSort } from '@/lib/exerciseSort';
-import { countActiveFilters, EMPTY_FILTERS, type ExerciseFilters } from '@/lib/exerciseFilters';
+import {
+  activeFilterChips,
+  countActiveFilters,
+  EMPTY_FILTERS,
+  withoutFilterValue,
+  type ExerciseFilters,
+} from '@/lib/exerciseFilters';
 import { isSearchSubmit } from '@/lib/keyboardViewport';
 import { useExerciseList, type ExerciseSegment } from '@/hooks/useExerciseList';
+import { useCollapseOnScroll } from '@/hooks/useCollapseOnScroll';
+
+/** Height of the compact chip row (44px chips + 4px padding + the 8px gap above it) that replaces the open panel. */
+const COMPACT_BAR_HEIGHT = 56;
 
 interface ExerciseSelectorProps {
   onSelect: (exerciseId: string) => void;
@@ -39,6 +49,7 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
   // The element that scrolls the list; set as a callback ref because the dialog content mounts only while open.
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const pointerType = useRef('');
 
   const { items, segment: activeSegment, favouriteCount, recentCount } = useExerciseList({
@@ -49,6 +60,16 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
     onSegmentFallback: setSegment,
   });
   const activeFilterCount = countActiveFilters(filters);
+
+  // GYM-23: scrolling the list down minimizes the open panel to the compact bar (filters and phrase stay); it comes back
+  // at the top of the list or when the Filters button is tapped. The panel is the thing that takes the space, so
+  // that is what the collapse gives back to the list.
+  const { collapsed: panelCollapsed, expand: expandPanel } = useCollapseOnScroll(scrollElement, {
+    enabled: panelOpen,
+    getFreed: () => Math.max(0, (panelRef.current?.offsetHeight ?? 0) - (activeFilterCount > 0 ? COMPACT_BAR_HEIGHT : 0)),
+  });
+  const panelVisible = panelOpen && !panelCollapsed;
+  const chips = activeFilterChips(filters);
 
   // A different query starts from the first result.
   useEffect(() => {
@@ -140,10 +161,18 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
                 type="button"
                 variant="outline"
                 className="h-11 shrink-0 gap-2 px-3"
-                aria-expanded={panelOpen}
+                aria-expanded={panelVisible}
                 aria-controls="picker-filters"
                 aria-label={activeFilterCount > 0 ? t('library.filtersAria', { count: activeFilterCount }) : t('library.filters')}
-                onClick={() => setPanelOpen((v) => !v)}
+                onClick={() => {
+                  if (panelVisible) {
+                    setPanelOpen(false);
+                  } else {
+                    // Closed, or minimized by scrolling: show the whole panel, and keep it until the list is scrolled on.
+                    setPanelOpen(true);
+                    expandPanel();
+                  }
+                }}
               >
                 <SlidersHorizontal aria-hidden="true" />
                 <span className="hidden sm:inline">{t('library.filters')}</span>
@@ -158,9 +187,10 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
               </Button>
             </div>
 
-            {panelOpen && (
+            {panelVisible && (
               <div
                 id="picker-filters"
+                ref={panelRef}
                 className="max-h-[calc(var(--vv-height,100dvh)*0.4)] touch-pan-y space-y-4 overflow-y-auto overscroll-contain rounded-lg border bg-muted/30 p-3 [-webkit-overflow-scrolling:touch]"
               >
                 <ExerciseSortSelect value={sort} onChange={setSort} className="h-11 w-full" />
@@ -171,6 +201,30 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
                     {t('library.clearAll')}
                   </Button>
                 )}
+              </div>
+            )}
+
+            {!panelVisible && chips.length > 0 && (
+              <div
+                role="group"
+                aria-label={t('exerciseSelector.activeFilters')}
+                className="-mx-1 flex gap-2 overflow-x-auto overscroll-x-contain px-1 py-0.5 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150 [&::-webkit-scrollbar]:hidden"
+              >
+                {chips.map((chip) => {
+                  const label = chip.labelKey ? t(chip.labelKey) : chip.label ?? chip.value;
+                  return (
+                    <button
+                      key={`${chip.group}:${chip.value}`}
+                      type="button"
+                      aria-label={t('exerciseSelector.removeFilter', { name: label })}
+                      onClick={() => setFilters((f) => withoutFilterValue(f, chip.group, chip.value))}
+                      className="inline-flex min-h-11 shrink-0 touch-manipulation items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-transparent bg-primary pl-3.5 pr-2.5 text-sm font-medium text-primary-foreground shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {label}
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  );
+                })}
               </div>
             )}
 
