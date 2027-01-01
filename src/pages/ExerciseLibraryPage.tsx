@@ -47,6 +47,8 @@ import {
 import { useExerciseList, type ExerciseSegment } from '@/hooks/useExerciseList';
 import { useScrollParent } from '@/hooks/useScrollParent';
 import { useHeldKeyboardInset } from '@/hooks/useHeldKeyboardInset';
+import { useCollapseOnScroll } from '@/hooks/useCollapseOnScroll';
+import { cn } from '@/lib/utils';
 import { isSearchSubmit } from '@/lib/keyboardViewport';
 import { ExerciseCard } from '@/components/exercise/ExerciseCard';
 import { ExerciseFilterSheet } from '@/components/exercise/ExerciseFilterSheet';
@@ -104,6 +106,13 @@ export function ExerciseLibraryPage() {
   const scrollElement = useScrollParent(pageRef);
   const listSectionRef = useRef<HTMLDivElement>(null);
   useHeldKeyboardInset(scrollElement, listSectionRef);
+  const quickRowRef = useRef<HTMLDivElement>(null);
+  // GYM-23: scrolling down hides the quick body part row (the search field stays sticky); scrolling back up by a bit
+  // or reaching the top shows it again. The row's height plus the 0.5rem gap is what the collapse gives back.
+  const { collapsed: quickRowCollapsed } = useCollapseOnScroll(scrollElement, {
+    config: { expandTravel: 48 },
+    getFreed: () => (quickRowRef.current?.offsetHeight ?? 0) + 8,
+  });
   const columns = useColumns();
 
   const [newExercise, setNewExercise] = useState({
@@ -309,9 +318,13 @@ export function ExerciseLibraryPage() {
         </div>
 
         <div
+          ref={quickRowRef}
           role="group"
           aria-label={t('library.quickBodyParts')}
-          className="-mx-4 flex gap-2 overflow-x-auto overscroll-x-contain px-4 pb-1 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden"
+          className={cn(
+            '-mx-4 flex gap-2 overflow-x-auto overscroll-x-contain px-4 pb-1 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden',
+            quickRowCollapsed ? 'hidden' : 'motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150'
+          )}
         >
           {quickBodyParts.map((o) => (
             <FilterChip
