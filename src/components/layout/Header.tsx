@@ -16,6 +16,7 @@ import { useAuth } from '@/auth/AuthContext';
 import { useGymStore } from '@/store/useGymStore';
 import { useFlushSets } from '@/hooks/useFlushSets';
 import { useTranslation } from '@/i18n/useTranslation';
+import { useToast } from '@/hooks/use-toast';
 import { Logo } from '@/components/brand/Logo';
 
 export function Header({ activeWorkout = false }: { activeWorkout?: boolean }) {
@@ -23,6 +24,7 @@ export function Header({ activeWorkout = false }: { activeWorkout?: boolean }) {
   const { t } = useTranslation();
   const { logout } = useAuth();
   const { flushOrConfirm, flushDialog } = useFlushSets();
+  const { toast } = useToast();
 
   // Values typed just before logging out must reach the server while the session is still valid.
   const handleLogout = async () => {
@@ -52,7 +54,12 @@ export function Header({ activeWorkout = false }: { activeWorkout?: boolean }) {
         <div className="flex shrink-0 items-center">
           <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0"
             aria-label={t(settings.darkMode ? 'nav.lightMode' : 'nav.darkMode')}
-            onClick={() => updateSettings({ darkMode: !settings.darkMode })}>
+            onClick={async () => {
+              // The theme changes at once; if the server did not take it, say so (Settings has a retry button for this).
+              if (!(await updateSettings({ darkMode: !settings.darkMode }))) {
+                toast({ title: t('sync.saveFailedTitle'), variant: 'destructive' });
+              }
+            }}>
             {settings.darkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
           </Button>
           <AlertDialog>
