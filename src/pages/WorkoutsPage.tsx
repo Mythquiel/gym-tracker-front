@@ -8,6 +8,7 @@ import { formatDate, formatTime } from '@/lib/utils';
 import { bodyDataFromSettings, estimateWorkoutCalories } from '@/lib/calories';
 import { useTranslation } from '@/i18n/useTranslation';
 import { countsAsWorkout } from '@/lib/sets';
+import { EmptyState } from '@/components/state/EmptyState';
 
 export function WorkoutsPage() {
   const { workouts, settings } = useGymStore();
@@ -31,17 +32,16 @@ export function WorkoutsPage() {
       </div>
 
       {sortedWorkouts.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12">
-            <Dumbbell className="h-16 w-16 text-muted-foreground mb-4" />
-            <p className="text-muted-foreground mb-4">
-              {t('workouts.empty')}
-            </p>
-            <Button asChild>
+        // Only reached after a successful (empty) response; a failed load is handled by LoadGate.
+        <EmptyState
+          icon={Dumbbell}
+          message={t('workouts.empty')}
+          action={
+            <Button asChild className="h-11">
               <Link to="/workouts/new">{t('workouts.addFirst')}</Link>
             </Button>
-          </CardContent>
-        </Card>
+          }
+        />
       ) : (
         <div className="space-y-4">
           {sortedWorkouts.map((workout) => {

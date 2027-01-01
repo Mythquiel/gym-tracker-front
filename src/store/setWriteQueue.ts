@@ -307,6 +307,8 @@ export function createWriteQueue<T extends object>(options: WriteQueueOptions<T>
     drop,
     discardFailed,
     getStatus: (): SyncStatus => lastStatus,
+    /** Ids whose write failed for good (what discardFailed() would forget). */
+    getFailedIds: (): string[] => [...entries].filter(([, e]) => e.failed).map(([id]) => id),
     /** Whether anything for this id is not saved yet. */
     hasUnsaved: (id: string) => { const e = entries.get(id); return !!e && (e.inFlight || !!e.pending || e.failed); },
   };

@@ -212,3 +212,17 @@
     animation-iteration-count: infinite !important;
   }
 }
+
+/* Reordering exercises by dragging (useExerciseReorder): the card that is held, the cards that make room, the free slot. */
+.reorder-lifted {
+  position: relative;
+  z-index: 25;
+  box-shadow: 0 12px 32px hsl(0 0% 0% / 0.3);
+  outline: 2px solid hsl(var(--primary));
+}
+.reorder-shifting {
+  transition: transform 160ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reorder-shifting { transition: none; }
+}

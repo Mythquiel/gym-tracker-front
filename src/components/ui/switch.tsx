@@ -18,7 +18,9 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
       aria-checked={checked}
       onClick={() => onCheckedChange(!checked)}
       className={cn(
-        "relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors",
+        "relative inline-flex h-7 min-h-0 w-12 min-w-0 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors",
+        // The pill stays 28 px tall; this invisible layer makes the tap target 48 px (the global 44 px minimum would stretch the pill itself).
+        "before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-['']",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         "disabled:cursor-not-allowed disabled:opacity-50",
         checked ? "bg-primary" : "bg-input",
