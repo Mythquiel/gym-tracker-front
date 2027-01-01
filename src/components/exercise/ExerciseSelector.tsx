@@ -14,9 +14,11 @@ import { CardioBadge } from './CardioBadge';
 import { ExerciseSortSelect } from './ExerciseSortSelect';
 import { ExerciseFilterPanel } from './ExerciseFilterPanel';
 import { ExerciseSegments } from './ExerciseSegments';
+import { ActiveFilterChips } from './ActiveFilterChips';
 import { FavouriteButton } from './FavouriteButton';
 import { VirtualExerciseList } from './VirtualExerciseList';
 import { cn } from '@/lib/utils';
+import { createOnceLatch } from '@/lib/addOnce';
 import { useExerciseSort } from '@/lib/exerciseSort';
 import {
   activeFilterChips,
@@ -51,12 +53,13 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
   // GYM-24: the enlarged illustration; the image button that opened it gets the focus back when it closes.
   const [previewExercise, setPreviewExercise] = useState<Exercise | null>(null);
   const previewOpener = useRef<HTMLElement | null>(null);
-  // One add per opening of the picker, however many taps land before the dialog is gone.
-  const added = useRef(false);
+  // One add per opening of the picker, however many taps land before the dialog is gone (released again if the add throws).
+  const addLatch = useRef(createOnceLatch()).current;
   // The element that scrolls the list; set as a callback ref because the dialog content mounts only while open.
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const filtersButtonRef = useRef<HTMLButtonElement>(null);
   const pointerType = useRef('');
 
   const { items, segment: activeSegment, favouriteCount, recentCount } = useExerciseList({
@@ -85,7 +88,7 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
-    if (next) added.current = false;
+    if (next) addLatch.reset();
     if (!next) {
       setPreviewExercise(null);
       // Every opening starts from the whole list, not from the previous search.
@@ -97,10 +100,12 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
   };
 
   const handleSelect = (exercise: Exercise) => {
-    if (added.current) return;
-    added.current = true;
-    onSelect(exercise.id);
-    handleOpenChange(false);
+    try {
+      // Closes only after onSelect returned; a throw leaves the picker open and the row tappable again.
+      if (addLatch.run(() => onSelect(exercise.id))) handleOpenChange(false);
+    } catch (error) {
+      console.error('Adding the exercise failed', error);
+    }
   };
 
   const defaultTrigger = variant === 'fab' ? (
@@ -169,6 +174,7 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
                 )}
               </div>
               <Button
+                ref={filtersButtonRef}
                 type="button"
                 variant="outline"
                 className="h-11 shrink-0 gap-2 px-3"
@@ -216,27 +222,12 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
             )}
 
             {!panelVisible && chips.length > 0 && (
-              <div
-                role="group"
-                aria-label={t('exerciseSelector.activeFilters')}
-                className="-mx-1 flex gap-2 overflow-x-auto overscroll-x-contain px-1 py-0.5 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150 [&::-webkit-scrollbar]:hidden"
-              >
-                {chips.map((chip) => {
-                  const label = chip.labelKey ? t(chip.labelKey) : chip.label ?? chip.value;
-                  return (
-                    <button
-                      key={`${chip.group}:${chip.value}`}
-                      type="button"
-                      aria-label={t('exerciseSelector.removeFilter', { name: label })}
-                      onClick={() => setFilters((f) => withoutFilterValue(f, chip.group, chip.value))}
-                      className="inline-flex min-h-11 shrink-0 touch-manipulation items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-transparent bg-primary pl-3.5 pr-2.5 text-sm font-medium text-primary-foreground shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      {label}
-                      <X className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  );
-                })}
-              </div>
+              <ActiveFilterChips
+                chips={chips}
+                label={t('exerciseSelector.activeFilters')}
+                onRemove={(chip) => setFilters((f) => withoutFilterValue(f, chip.group, chip.value))}
+                onEmptied={() => filtersButtonRef.current?.focus({ preventScroll: true })}
+              />
             )}
 
             <ExerciseSegments
@@ -349,7 +340,6 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
 
       <ExercisePreviewDialog
         exercise={previewExercise}
-        name={previewExercise ? (lang === 'en' && previewExercise.nameEn ? previewExercise.nameEn : previewExercise.name) : ''}
         onClose={() => setPreviewExercise(null)}
         onAdd={(exercise) => handleSelect(exercise)}
         onCloseAutoFocus={(e) => {

@@ -38,10 +38,12 @@ import type { TranslationKey } from '@/i18n/translations';
 import { useExerciseSort } from '@/lib/exerciseSort';
 import {
   BODY_PART_OPTIONS,
+  activeFilterChips,
   countActiveFilters,
   EMPTY_FILTERS,
   QUICK_BODY_PARTS,
   toggleInSet,
+  withoutFilterValue,
   type ExerciseFilters,
 } from '@/lib/exerciseFilters';
 import { useExerciseList, type ExerciseSegment } from '@/hooks/useExerciseList';
@@ -50,6 +52,7 @@ import { useHeldKeyboardInset } from '@/hooks/useHeldKeyboardInset';
 import { useCollapseOnScroll } from '@/hooks/useCollapseOnScroll';
 import { cn } from '@/lib/utils';
 import { isSearchSubmit } from '@/lib/keyboardViewport';
+import { ActiveFilterChips } from '@/components/exercise/ActiveFilterChips';
 import { ExerciseCard } from '@/components/exercise/ExerciseCard';
 import { ExerciseFilterSheet } from '@/components/exercise/ExerciseFilterSheet';
 import { ExerciseSegments } from '@/components/exercise/ExerciseSegments';
@@ -106,14 +109,31 @@ export function ExerciseLibraryPage() {
   const scrollElement = useScrollParent(pageRef);
   const listSectionRef = useRef<HTMLDivElement>(null);
   useHeldKeyboardInset(scrollElement, listSectionRef);
+  const selectedBodyParts = activeFilterChips(filters).filter((c) => c.group === 'bodyParts');
   const quickRowRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const filtersButtonRef = useRef<HTMLButtonElement>(null);
   // GYM-23: scrolling down hides the quick body part row (the search field stays sticky); scrolling back up by a bit
   // or reaching the top shows it again. The row's height plus the 0.5rem gap is what the collapse gives back.
   const { collapsed: quickRowCollapsed } = useCollapseOnScroll(scrollElement, {
     config: { expandTravel: 48 },
     contentAbove: true,
-    getFreed: () => (quickRowRef.current?.offsetHeight ?? 0) + 8,
+    // With a body part selected the collapsed bar keeps a row with that selection, so the height given back is ~0.
+    getFreed: () => (selectedBodyParts.length > 0 ? 0 : (quickRowRef.current?.offsetHeight ?? 0) + 8),
   });
+  // A focused chip in the hidden row would lose focus into nowhere: park it on the sticky bar (not the search field,
+  // which would open the keyboard).
+  // Likewise when a chip of the compact row was tapped and the new filter scrolled the list up: the row is gone again.
+  const compactChipTapped = useRef(false);
+  useLayoutEffect(() => {
+    const lost = document.activeElement === document.body || document.activeElement === null;
+    if (quickRowCollapsed && quickRowRef.current?.contains(document.activeElement)) {
+      barRef.current?.focus({ preventScroll: true });
+    } else if (!quickRowCollapsed && compactChipTapped.current && lost) {
+      barRef.current?.focus({ preventScroll: true });
+    }
+    compactChipTapped.current = false;
+  }, [quickRowCollapsed]);
   const columns = useColumns();
 
   const [newExercise, setNewExercise] = useState({
@@ -264,7 +284,7 @@ export function ExerciseLibraryPage() {
       {/* Sticky: the search and the quick body part chips stay in reach while scrolling the list.
           <main> has 1/1.5/2rem of padding and sticky offsets are measured inside it, so the bar pulls itself up by the
           same amount (negative top) and pads its content back down; otherwise the list shows through above it. */}
-      <div className="sticky -top-4 z-20 -mx-4 space-y-2 border-b bg-background/95 px-4 pb-2 pt-4 backdrop-blur sm:-top-6 sm:-mx-6 sm:px-6 sm:pt-6 lg:-top-8 lg:-mx-8 lg:px-8 lg:pt-8">
+      <div ref={barRef} tabIndex={-1} className="sticky -top-4 z-20 outline-none -mx-4 space-y-2 border-b bg-background/95 px-4 pb-2 pt-4 backdrop-blur sm:-top-6 sm:-mx-6 sm:px-6 sm:pt-6 lg:-top-8 lg:-mx-8 lg:px-8 lg:pt-8">
         <div className="flex gap-2">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -298,6 +318,7 @@ export function ExerciseLibraryPage() {
             )}
           </div>
           <Button
+            ref={filtersButtonRef}
             type="button"
             variant="outline"
             className="h-11 shrink-0 gap-2 px-3"
@@ -337,6 +358,17 @@ export function ExerciseLibraryPage() {
             </FilterChip>
           ))}
         </div>
+        {quickRowCollapsed && selectedBodyParts.length > 0 && (
+          <ActiveFilterChips
+            chips={selectedBodyParts}
+            label={t('exerciseSelector.activeFilters')}
+            onRemove={(chip) => {
+              compactChipTapped.current = true;
+              setFilters((f) => withoutFilterValue(f, chip.group, chip.value));
+            }}
+            onEmptied={() => filtersButtonRef.current?.focus({ preventScroll: true })}
+          />
+        )}
       </div>
 
       {/* With a keyboard open the page is not shorter (iOS): bottom padding, kept until the scroll position no longer
