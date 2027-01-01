@@ -146,9 +146,11 @@
     padding-bottom: calc(1rem + var(--safe-bottom));
   }
 }
+/* --vv-height / --vv-center / --dlg-safe-bottom are set by useKeyboardViewport only while an iOS keyboard covers the
+   page (the layout viewport does not shrink there); without a keyboard the fallbacks give the original 100dvh / 50% box. */
 .app-dialog {
-  max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 2rem);
-  top: calc(50% + (var(--safe-top) - var(--safe-bottom)) / 2);
+  max-height: calc(var(--vv-height, 100dvh) - var(--safe-top) - var(--dlg-safe-bottom, var(--safe-bottom)) - 2rem);
+  top: calc(var(--vv-center, 50%) + (var(--safe-top) - var(--dlg-safe-bottom, var(--safe-bottom))) / 2);
   overflow-wrap: anywhere;
 }
 @media (min-width: 640px) {
