@@ -4,13 +4,11 @@ import { Sidebar, MobileNavigation } from './Sidebar';
 import { Header } from './Header';
 import { Toaster } from '@/components/ui/toaster';
 import { useGymStore } from '@/store/useGymStore';
-import { useKeyboardViewport } from '@/hooks/useKeyboardViewport';
 
 export function Layout() {
   const { settings, loading, initializeData } = useGymStore();
   const { pathname } = useLocation();
   const mainRef = useRef<HTMLElement>(null);
-  useKeyboardViewport();
   // The active workout is a focused screen: no bottom navigation, a back control in the header instead.
   const activeWorkout = !!matchPath('/workouts/active/:id', pathname);
 

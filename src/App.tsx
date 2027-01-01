@@ -16,6 +16,7 @@ import { RegisterPage } from './pages/RegisterPage'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { AuthProvider, useAuth } from './auth/AuthContext'
+import { useKeyboardViewport } from './hooks/useKeyboardViewport'
 
 function ProtectedRoute() {
   const { isAuthenticated, loading } = useAuth();
@@ -65,6 +66,8 @@ function PublicRoute() {
 }
 
 function App() {
+  // At the root: dialogs are portaled and pages outside <Layout> (login) read the same variables.
+  useKeyboardViewport();
   return (
     <Router>
       <AuthProvider>
