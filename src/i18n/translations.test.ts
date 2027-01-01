@@ -13,7 +13,7 @@ describe('empty-workout texts', () => {
 });
 
 describe('GYM-16 texts', () => {
-  const keys = (lang: 'pl' | 'en') => Object.keys(translations[lang]).filter((k) => /^(state\.|settings\.section\.|calories\.err\.|auth\.(invalidCredentials|networkError|serverError|tooManyAttempts|showPassword|hidePassword|passwordMin|usernameMin))/.test(k)).sort();
+  const keys = (lang: 'pl' | 'en') => Object.keys(translations[lang]).filter((k) => /^(state\.|settings\.(section\.|err\.|notSavedReverted|revertedDesc|currentPasswordWrong)|calories\.err\.|auth\.err\.|auth\.(invalidCredentials|networkError|serverError|tooManyAttempts|showPassword|hidePassword|passwordMin|usernameMin))/.test(k)).sort();
   it('exist in both languages with the same keys and no empty text', () => {
     expect(keys('pl').length).toBeGreaterThanOrEqual(30);
     expect(keys('en')).toEqual(keys('pl'));

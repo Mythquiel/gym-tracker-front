@@ -9,7 +9,10 @@ import { useAuth } from '@/auth/AuthContext';
 import { useTranslation } from '@/i18n/useTranslation';
 import { PasswordInput } from '@/components/auth/PasswordInput';
 import { FormError } from '@/components/auth/FormError';
+import { FieldError } from '@/components/auth/FieldError';
 import { authErrorMessage } from '@/lib/authErrors';
+import { validateRegister, type RegisterField } from '@/lib/authValidation';
+import type { TranslationKey } from '@/i18n/translations';
 
 export function RegisterPage() {
   const [searchParams] = useSearchParams();
@@ -20,6 +23,7 @@ export function RegisterPage() {
   // Invitation e-mails link to /register?invite=CODE, so the code is already filled in.
   const [inviteCode, setInviteCode] = useState(searchParams.get('invite') ?? '');
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<RegisterField, TranslationKey>>>({});
   const [loading, setLoading] = useState(false);
   const submitting = useRef(false);
   const { register } = useAuth();
@@ -28,9 +32,27 @@ export function RegisterPage() {
 
   // No autofocus here: the form is longer than the screen above the keyboard, and the invite link pre-fills the first field.
 
+  // Typing in a field clears its own message.
+  const edit = (field: RegisterField, set: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    set(e.target.value);
+    if (fieldErrors[field]) setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+  };
+  const fieldError = (field: RegisterField) => fieldErrors[field]
+    ? <FieldError id={`${field}-error`}>{t(fieldErrors[field]!)}</FieldError>
+    : null;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting.current) return;
+    // noValidate: the checks the browser would do (required, email, minLength) run here, with our own messages.
+    const errors = validateRegister({ inviteCode, email, username, password });
+    setFieldErrors(errors);
+    const firstInvalid = (['inviteCode', 'email', 'username', 'password'] as RegisterField[]).find((f) => errors[f]);
+    if (firstInvalid) {
+      setError('');
+      document.getElementById(firstInvalid)?.focus();
+      return;
+    }
     submitting.current = true;
     setError('');
     setLoading(true);
@@ -57,7 +79,7 @@ export function RegisterPage() {
           <CardDescription className="mt-3">{t('auth.registerTitle')}</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4" aria-busy={loading}>
+          <form onSubmit={handleSubmit} noValidate className="space-y-4" aria-busy={loading}>
             {error && <FormError id="register-error">{error}</FormError>}
             <div className="space-y-2">
               <Label htmlFor="inviteCode">{t('auth.inviteCode')}</Label>
@@ -70,10 +92,13 @@ export function RegisterPage() {
                 autoCorrect="off"
                 spellCheck={false}
                 value={inviteCode}
-                onChange={(e) => setInviteCode(e.target.value)}
+                onChange={edit('inviteCode', setInviteCode)}
                 required
+                aria-invalid={!!fieldErrors.inviteCode}
+                aria-describedby={fieldErrors.inviteCode ? 'inviteCode-error' : undefined}
                 placeholder={t('auth.inviteCodePlaceholder')}
               />
+              {fieldError('inviteCode')}
             </div>
             <div className="space-y-2">
               <Label htmlFor="email">{t('auth.email')}</Label>
@@ -87,10 +112,13 @@ export function RegisterPage() {
                 autoCorrect="off"
                 spellCheck={false}
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={edit('email', setEmail)}
                 required
+                aria-invalid={!!fieldErrors.email}
+                aria-describedby={fieldErrors.email ? 'email-error' : undefined}
                 placeholder={t('auth.emailPlaceholder')}
               />
+              {fieldError('email')}
             </div>
             <div className="space-y-2">
               <Label htmlFor="username">{t('auth.username')}</Label>
@@ -103,11 +131,13 @@ export function RegisterPage() {
                 autoCorrect="off"
                 spellCheck={false}
                 value={username}
-                onChange={(e) => setUsername(e.target.value)}
+                onChange={edit('username', setUsername)}
                 required
                 minLength={3}
-                aria-describedby="username-hint"
+                aria-invalid={!!fieldErrors.username}
+                aria-describedby={fieldErrors.username ? 'username-error username-hint' : 'username-hint'}
               />
+              {fieldError('username')}
               <p id="username-hint" className="text-xs text-muted-foreground">{t('auth.usernameMin')}</p>
             </div>
             <div className="space-y-2">
@@ -130,11 +160,13 @@ export function RegisterPage() {
                 name="new-password"
                 autoComplete="new-password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={edit('password', setPassword)}
                 required
                 minLength={6}
-                aria-describedby="password-hint"
+                aria-invalid={!!fieldErrors.password}
+                aria-describedby={fieldErrors.password ? 'password-error password-hint' : 'password-hint'}
               />
+              {fieldError('password')}
               <p id="password-hint" className="text-xs text-muted-foreground">{t('auth.passwordMin')}</p>
             </div>
             <Button type="submit" className="h-11 w-full" disabled={loading}>
