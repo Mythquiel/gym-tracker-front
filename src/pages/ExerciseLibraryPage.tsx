@@ -264,6 +264,8 @@ export function ExerciseLibraryPage() {
               placeholder={t('exerciseLibrary.searchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              // The search key closes the keyboard; the phrase and the results stay.
+              onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
               className="h-11 pl-10 pr-10 text-base"
             />
             {search && (
@@ -315,7 +317,8 @@ export function ExerciseLibraryPage() {
         </div>
       </div>
 
-      <div className="mt-3 space-y-3">
+      {/* iOS does not shrink the page for the keyboard: the bottom padding lets the last results scroll above it. */}
+      <div className="mt-3 space-y-3 pb-[var(--kb-inset,0px)]">
         <ExerciseSegments
           value={activeSegment}
           onChange={setSegment}

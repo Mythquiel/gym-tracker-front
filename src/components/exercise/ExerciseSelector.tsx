@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -37,6 +37,7 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
   const [detailExercise, setDetailExercise] = useState<Exercise | null>(null);
   // The element that scrolls the list; set as a callback ref because the dialog content mounts only while open.
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const { items, segment: activeSegment, favouriteCount, recentCount } = useExerciseList({
     search,
@@ -86,7 +87,15 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
           {trigger || defaultTrigger}
         </DialogTrigger>
         {/* A fixed height keeps the dialog from jumping while the result count changes as you type. */}
-        <DialogContent className="flex h-[48rem] max-w-2xl flex-col gap-3 overflow-hidden">
+        {/* Its max height follows the visible area (see useKeyboardViewport), so with the keyboard open the whole list is above it.
+            Focusing the field must not scroll this overflow-hidden box: the list is the only scroller. */}
+        <DialogContent
+          className="flex h-[48rem] max-w-2xl flex-col gap-3 overflow-hidden"
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            if (el.scrollTop !== 0 || el.scrollLeft !== 0) el.scrollTo(0, 0);
+          }}
+        >
           <DialogHeader className="shrink-0">
             <DialogTitle>{t('exerciseSelector.title')}</DialogTitle>
           </DialogHeader>
@@ -96,6 +105,7 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
               <div className="relative min-w-0 flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                 <Input
+                  ref={searchRef}
                   type="text"
                   inputMode="search"
                   enterKeyHint="search"
@@ -105,6 +115,8 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
                   placeholder={t('exerciseSelector.searchPlaceholder')}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
+                  // The search key closes the keyboard; the phrase and the results stay.
+                  onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
                   className="h-11 pl-9 pr-10"
                 />
                 {search && (
@@ -143,7 +155,7 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
             {panelOpen && (
               <div
                 id="picker-filters"
-                className="max-h-[40dvh] touch-pan-y space-y-4 overflow-y-auto overscroll-contain rounded-lg border bg-muted/30 p-3 [-webkit-overflow-scrolling:touch]"
+                className="max-h-[calc(var(--vv-height,100dvh)*0.4)] touch-pan-y space-y-4 overflow-y-auto overscroll-contain rounded-lg border bg-muted/30 p-3 [-webkit-overflow-scrolling:touch]"
               >
                 <ExerciseSortSelect value={sort} onChange={setSort} className="h-11 w-full" />
                 <ExerciseFilterPanel filters={filters} onChange={setFilters} showCategory />
@@ -167,6 +179,8 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
           {/* The one bounded scroll area (flex + min-h-0): on iOS this scrolls the list instead of the page behind it. */}
           <div
             ref={setScrollElement}
+            // Tapping a result must not take focus from the field first: that would close the keyboard and shift the list under the finger.
+            onMouseDown={(e) => { if (document.activeElement === searchRef.current) e.preventDefault(); }}
             className="-mx-1 min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-1 [-webkit-overflow-scrolling:touch]"
           >
             {items.length === 0 ? (
