@@ -17,8 +17,8 @@ api.interceptors.request.use((config) => {
 
 function redirectToLogin() {
   // AuthProvider checks the saved session on startup, including recovery pages.
-  // Keep the reset link open even if that background session check fails.
-  if (!['/forgot-password', '/reset-password'].includes(window.location.pathname.replace(/\/$/, ''))) {
+  // Keep the reset link open even if that background session check fails, and do not reload the public pages.
+  if (!['/login', '/register', '/forgot-password', '/reset-password'].includes(window.location.pathname.replace(/\/$/, ''))) {
     window.location.href = '/login';
   }
 }
@@ -28,7 +28,11 @@ api.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    // A 401 from the login/register form means "wrong credentials", not "session expired": no refresh, no redirect
+    // (the redirect reloads the page and would wipe the error message the form is about to show).
+    const isCredentialCheck = /\/api\/auth\/(login|register)$/.test(originalRequest?.url ?? '');
+
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !isCredentialCheck) {
       originalRequest._retry = true;
 
       const refreshToken = localStorage.getItem('refreshToken');
