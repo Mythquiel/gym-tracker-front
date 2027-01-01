@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { authApi, AuthResponse } from '@/api/authService';
+import { classifyLoadError, type LoadErrorKind } from '@/lib/loadState';
 
 interface User {
   id: string;
@@ -12,6 +13,9 @@ interface User {
 interface AuthContextType {
   user: User | null;
   loading: boolean;
+  /** Set when the saved session could not be checked because the server/network failed (the user is NOT logged out). */
+  sessionError: LoadErrorKind | null;
+  reloadSession: () => void;
   login: (login: string, password: string) => Promise<void>;
   register: (email: string, username: string, password: string, inviteCode: string, displayName?: string) => Promise<void>;
   logout: () => void;
@@ -28,6 +32,7 @@ function saveTokens(data: AuthResponse) {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionError, setSessionError] = useState<LoadErrorKind | null>(null);
 
   const loadUser = useCallback(async () => {
     const token = localStorage.getItem('accessToken');
@@ -35,12 +40,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
       return;
     }
+    setSessionError(null);
     try {
       const { data } = await authApi.me();
       setUser(data);
-    } catch {
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('refreshToken');
+    } catch (err: any) {
+      const status = err?.response?.status;
+      // Only a refused session ends it. A network or server failure keeps the tokens, so a retry can still succeed.
+      if (status === 401 || status === 403) {
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
+      } else {
+        setSessionError(classifyLoadError(err, navigator.onLine !== false));
+      }
     } finally {
       setLoading(false);
     }
@@ -48,6 +60,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     loadUser();
+  }, [loadUser]);
+
+  const reloadSession = useCallback(() => {
+    setLoading(true);
+    void loadUser();
   }, [loadUser]);
 
   const login = async (loginValue: string, password: string) => {
@@ -65,11 +82,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = () => {
     localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
+    setSessionError(null);
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, isAuthenticated: !!user }}>
+    <AuthContext.Provider value={{ user, loading, sessionError, reloadSession, login, register, logout, isAuthenticated: !!user }}>
       {children}
     </AuthContext.Provider>
   );

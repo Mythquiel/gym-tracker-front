@@ -13,6 +13,15 @@ import { workoutApi, exerciseApi, profileApi, migrateApi } from '@/api/workoutSe
 import { createWriteQueue, isRetryableError, type SyncStatus } from './setWriteQueue';
 import { clearClockState } from '@/lib/workoutClock';
 import { findEmptySets } from '@/lib/sets';
+import {
+  INITIAL_LOAD_STATE,
+  classifyLoadError,
+  loadFailed,
+  loadStarted,
+  loadSucceeded,
+  type LoadState,
+  type Resource,
+} from '@/lib/loadState';
 
 export { SetSaveError, type SyncStatus } from './setWriteQueue';
 
@@ -23,6 +32,8 @@ interface GymState {
   settings: UserSettings;
   loading: boolean;
   error: string | null;
+  /** Per resource: loading / failed / loaded. Lets a page tell "could not load" from "nothing there". */
+  loadState: Record<Resource, LoadState>;
   /** How many set writes are waiting, running or failed (see useSyncStatus). */
   syncStatus: SyncStatus;
 
@@ -31,6 +42,8 @@ interface GymState {
   fetchExercises: () => Promise<void>;
   fetchProfile: () => Promise<void>;
   initializeData: () => Promise<void>;
+  /** Loads one resource again (the "Retry" button of an error state). */
+  retryLoad: (resource: Resource) => Promise<void>;
 
   // Workout CRUD
   addWorkout: (workout: { name: string; date: string; duration?: number; completed?: boolean; notes?: string }) => Promise<string>;
@@ -64,8 +77,12 @@ interface GymState {
   removeEmptySets: (workoutId: string) => Promise<number>;
 
   // Settings
-  /** Applies at once; resolves with false when the server did not accept the change. */
-  updateSettings: (settings: Partial<UserSettings>) => Promise<boolean>;
+  /**
+   * Applies at once and resolves with true once the server took it. When the server refuses (resolves false), the change is
+   * rolled back to the previous values. With `optimistic: false` (forms that keep their own draft) nothing is applied
+   * until the server has accepted it, so a failure leaves the store - and the draft on screen - as it was.
+   */
+  updateSettings: (settings: Partial<UserSettings>, options?: { optimistic?: boolean }) => Promise<boolean>;
 
   // Computed
   getPersonalRecords: () => PersonalRecord[];
@@ -156,6 +173,24 @@ function lastEntered<K extends 'reps' | 'weight' | 'duration' | 'distance'>(sets
 
 const WORKOUT_PAGE_SIZE = 200;
 
+const initialLoadState = (): Record<Resource, LoadState> => ({
+  workouts: INITIAL_LOAD_STATE,
+  exercises: INITIAL_LOAD_STATE,
+  profile: INITIAL_LOAD_STATE,
+});
+
+function sameValue(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function pickSettings(settings: UserSettings, keys: (keyof UserSettings)[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of keys) out[key] = settings[key];
+  return out;
+}
+
+const isOnline = () => typeof navigator === 'undefined' || navigator.onLine !== false;
+
 const initialSettings: UserSettings = {
   weightUnit: 'kg',
   darkMode: true,
@@ -179,10 +214,12 @@ export const useGymStore = create<GymState>()(
     settings: initialSettings,
     loading: false,
     error: null,
+    loadState: initialLoadState(),
     syncStatus: { pending: 0, inFlight: 0, failed: 0 },
 
     // Data fetching
     fetchWorkouts: async () => {
+      set((state) => { state.loadState.workouts = loadStarted(state.loadState.workouts); });
       try {
         // One big first page keeps the common case to a single request; the rest (if any) is fetched in parallel.
         const first = await workoutApi.list(0, WORKOUT_PAGE_SIZE);
@@ -196,22 +233,36 @@ export const useGymStore = create<GymState>()(
           for (const page of rest) for (const w of page.workouts) if (!byId.has(w.id)) byId.set(w.id, w);
           workouts = [...byId.values()];
         }
-        set({ workouts });
+        set((state) => {
+          state.workouts = workouts;
+          state.loadState.workouts = loadSucceeded();
+        });
       } catch (err: any) {
-        set({ error: err.message });
+        set((state) => {
+          state.error = err.message;
+          state.loadState.workouts = loadFailed(state.loadState.workouts, classifyLoadError(err, isOnline()));
+        });
       }
     },
 
     fetchExercises: async () => {
+      set((state) => { state.loadState.exercises = loadStarted(state.loadState.exercises); });
       try {
         const exercises = await exerciseApi.list();
-        set({ exercises });
+        set((state) => {
+          state.exercises = exercises;
+          state.loadState.exercises = loadSucceeded();
+        });
       } catch (err: any) {
-        set({ error: err.message });
+        set((state) => {
+          state.error = err.message;
+          state.loadState.exercises = loadFailed(state.loadState.exercises, classifyLoadError(err, isOnline()));
+        });
       }
     },
 
     fetchProfile: async () => {
+      set((state) => { state.loadState.profile = loadStarted(state.loadState.profile); });
       try {
         const profile = await profileApi.get();
         set((state) => {
@@ -225,14 +276,26 @@ export const useGymStore = create<GymState>()(
           state.settings.heightCm = profile.heightCm ?? null;
           state.settings.ageYears = profile.ageYears ?? null;
           state.settings.sex = profile.sex ?? null;
+          state.loadState.profile = loadSucceeded();
         });
       } catch (err: any) {
-        set({ error: err.message });
+        set((state) => {
+          state.error = err.message;
+          state.loadState.profile = loadFailed(state.loadState.profile, classifyLoadError(err, isOnline()));
+        });
       }
     },
 
+    retryLoad: async (resource) => {
+      if (resource === 'workouts') await get().fetchWorkouts();
+      else if (resource === 'exercises') await get().fetchExercises();
+      else await get().fetchProfile();
+    },
+
     initializeData: async () => {
-      set({ loading: true, error: null });
+      // A fresh start (first load, or another account after logout): what is in the store may belong to someone else,
+      // so it counts as "not loaded" until this load has succeeded.
+      set({ loading: true, error: null, loadState: initialLoadState() });
       try {
         await Promise.all([
           get().fetchWorkouts(),
@@ -435,11 +498,13 @@ export const useGymStore = create<GymState>()(
     },
 
     // Settings
-    updateSettings: async (updates) => {
-      // Optimistic update
-      set((state) => {
-        Object.assign(state.settings, updates);
-      });
+    updateSettings: async (updates, options) => {
+      const optimistic = options?.optimistic ?? true;
+      // Only the profile fields are rolled back: the language lives on this device and is never refused by anything.
+      const keys = (Object.keys(updates) as (keyof UserSettings)[]).filter((k) => k !== 'language');
+      const previous = pickSettings(get().settings, keys);
+      const apply = () => set((state) => { Object.assign(state.settings, updates); });
+      if (optimistic) apply();
       // Persist language locally (not in profile)
       if (updates.language) {
         localStorage.setItem('gym-language', updates.language);
@@ -458,8 +523,19 @@ export const useGymStore = create<GymState>()(
           // The API clears the value with "none"; null in the store means "not given".
           sex: updates.sex === undefined ? undefined : updates.sex ?? 'none',
         });
+        if (!optimistic) apply();
         return true;
       } catch (err: any) {
+        // The server did not take it: the screen goes back to what the server has, so leaving and returning
+        // (or reloading) never shows a value that was not saved. A field the user has changed again meanwhile is left alone.
+        if (optimistic) {
+          set((state) => {
+            const settings = state.settings as unknown as Record<string, unknown>;
+            for (const key of keys) {
+              if (sameValue(settings[key], updates[key])) settings[key] = previous[key];
+            }
+          });
+        }
         set({ error: err.message });
         return false;
       }
@@ -490,6 +566,7 @@ export const useGymStore = create<GymState>()(
         workouts: [],
         exercises: [],
         settings: initialSettings,
+        loadState: initialLoadState(),
       });
     },
 
