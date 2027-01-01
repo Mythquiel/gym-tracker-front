@@ -585,6 +585,16 @@ export const translations = {
     'state.warn.profile': 'Nie udało się wczytać Twoich ustawień. Jednostki, kalorie i ukryte kategorie mogą być nieprawidłowe.',
     'state.warn.exercises': 'Nie udało się wczytać listy ćwiczeń. Dodawanie ćwiczeń może nie działać.',
     'state.warn.workouts': 'Nie udało się wczytać historii treningów. Ostatnio używane i statystyki mogą być niepełne.',
+
+    // GYM-23/24 search UX
+    'exerciseSelector.activeFilters': 'Aktywne filtry',
+    'exerciseSelector.removeFilter': 'Usuń filtr: {name}',
+    'exerciseSelector.enlargeImage': 'Powiększ ilustrację: {name}',
+    'exerciseSelector.previewDescription': 'Podgląd ilustracji ćwiczenia. Ćwiczenie nie zostało jeszcze dodane do treningu.',
+    'exerciseSelector.previewClose': 'Zamknij podgląd',
+    'exerciseSelector.imageLoading': 'Ładowanie ilustracji…',
+    'exerciseSelector.imageError': 'Nie udało się wczytać ilustracji',
+    'exerciseSelector.imageStatic': 'Animacja wyłączona (ograniczony ruch w systemie). Pokazuję pozycję startową.',
   },
 
   en: {
@@ -1173,6 +1183,16 @@ export const translations = {
     'state.warn.profile': 'Could not load your settings. Units, calories and hidden categories may be wrong.',
     'state.warn.exercises': 'Could not load the exercise list. Adding exercises may not work.',
     'state.warn.workouts': 'Could not load your workout history. Recent exercises and statistics may be incomplete.',
+
+    // GYM-23/24 search UX
+    'exerciseSelector.activeFilters': 'Active filters',
+    'exerciseSelector.removeFilter': 'Remove filter: {name}',
+    'exerciseSelector.enlargeImage': 'Enlarge illustration: {name}',
+    'exerciseSelector.previewDescription': 'Exercise illustration preview. The exercise has not been added to the workout yet.',
+    'exerciseSelector.previewClose': 'Close preview',
+    'exerciseSelector.imageLoading': 'Loading illustration…',
+    'exerciseSelector.imageError': 'Could not load the illustration',
+    'exerciseSelector.imageStatic': 'Animation is off (reduced motion is set on this device). Showing the start position.',
   },
 } as const;
 

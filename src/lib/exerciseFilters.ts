@@ -125,3 +125,38 @@ export const CATEGORY_OPTIONS: { value: string; key: TranslationKey }[] = [
 ];
 
 export const EQUIPMENT_OPTIONS = EQUIPMENT_FILTER_GROUPS.filter((g) => g.value !== 'all');
+
+export type FilterGroup = keyof ExerciseFilters;
+
+/** One active filter value, as shown in the compact filter bar. `labelKey` is a translation key, `label` a ready-made label. */
+export interface ActiveFilterChip {
+  group: FilterGroup;
+  value: string;
+  labelKey?: TranslationKey;
+  label?: string;
+}
+
+/** Every selected filter value in panel order (body part, equipment, level, type). */
+export function activeFilterChips(filters: ExerciseFilters): ActiveFilterChip[] {
+  const chips: ActiveFilterChip[] = [];
+  for (const o of BODY_PART_OPTIONS) {
+    if (filters.bodyParts.has(o.value)) chips.push({ group: 'bodyParts', value: o.value, labelKey: o.key });
+  }
+  for (const o of EQUIPMENT_OPTIONS) {
+    if (filters.equipment.has(o.value)) chips.push({ group: 'equipment', value: o.value, label: o.label });
+  }
+  for (const o of DIFFICULTY_OPTIONS) {
+    if (filters.difficulties.has(o.value)) chips.push({ group: 'difficulties', value: o.value, labelKey: o.key });
+  }
+  for (const o of CATEGORY_OPTIONS) {
+    if (filters.categories.has(o.value)) chips.push({ group: 'categories', value: o.value, labelKey: o.key });
+  }
+  return chips;
+}
+
+/** The filters without one value (the other groups keep their identity). */
+export function withoutFilterValue(filters: ExerciseFilters, group: FilterGroup, value: string): ExerciseFilters {
+  const next = new Set(filters[group]);
+  next.delete(value);
+  return { ...filters, [group]: next };
+}
