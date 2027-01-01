@@ -10,8 +10,8 @@ export interface ReorderControls {
   total: number;
   /** Pointer handlers from useExerciseReorder: dragging starts only from the handle. */
   handleProps: HTMLAttributes<HTMLElement>;
-  /** True right after a drag ended, so the click that follows it is ignored. */
-  wasDragged: () => boolean;
+  /** True once after a drag ended (or until the next press): the click that follows a drag is ignored. */
+  consumeDragClick: () => boolean;
   onMoveUp: () => void;
   onMoveDown: () => void;
 }
@@ -31,7 +31,7 @@ interface ReorderHandleProps {
 export function ReorderHandle({ name, controls, className }: ReorderHandleProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const { index, total, handleProps, wasDragged, onMoveUp, onMoveDown } = controls;
+  const { index, total, handleProps, consumeDragClick, onMoveUp, onMoveDown } = controls;
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
@@ -40,7 +40,7 @@ export function ReorderHandle({ name, controls, className }: ReorderHandleProps)
           type="button"
           {...handleProps}
           // A tap (no drag) opens the menu. Radix would open it on press, which would fight with dragging.
-          onClick={() => { if (!wasDragged()) setOpen(true); }}
+          onClick={() => { if (consumeDragClick() || open) return; setOpen(true); }}
           aria-label={t('reorder.handle', { name, position: index + 1, total })}
           data-reorder-handle=""
           className={cn(

@@ -524,6 +524,7 @@ export const translations = {
     'reorder.failed': 'Nie udało się zapisać nowej kolejności ćwiczeń.',
     'reorder.rolledBack': 'Nie udało się zmienić kolejności. Przywrócono poprzednią.',
     'reorder.dismiss': 'Zamknij komunikat',
+    'reorder.discard': 'Odrzuć zmianę',
   },
 
   en: {
@@ -1050,6 +1051,7 @@ export const translations = {
     'reorder.failed': 'The new exercise order could not be saved.',
     'reorder.rolledBack': 'The order could not be changed. The previous order was restored.',
     'reorder.dismiss': 'Dismiss message',
+    'reorder.discard': 'Discard change',
   },
 } as const;
 

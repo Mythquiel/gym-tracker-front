@@ -9,11 +9,10 @@ import { CardioBadge } from '@/components/exercise/CardioBadge';
 import { useTranslation } from '@/i18n/useTranslation';
 import { useGymStore } from '@/store/useGymStore';
 import { translateMuscle } from '@/lib/translations';
-import { formatDuration } from '@/lib/utils';
+import { cn, formatDuration } from '@/lib/utils';
 import { formatDistanceKm, hasDistance } from '@/lib/exerciseFlags';
 import { ExerciseDetailDialog } from '@/components/exercise/ExerciseDetailDialog';
 import { ReorderHandle, type ReorderControls } from './ReorderHandle';
-import { cn } from '@/lib/utils';
 
 interface ExerciseCardProps {
   workoutExercise: WorkoutExercise;

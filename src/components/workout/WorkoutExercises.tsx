@@ -3,7 +3,7 @@ import { Dumbbell, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ExerciseCard } from '@/components/workout/ExerciseCard';
 import { ExerciseSelector } from '@/components/exercise/ExerciseSelector';
-import { useGymStore, flushPendingSets, retryFailedSets } from '@/store/useGymStore';
+import { useGymStore, flushPendingSets, retryFailedSets, discardFailedOrder } from '@/store/useGymStore';
 import { useExerciseReorder } from '@/hooks/useExerciseReorder';
 import { moveById } from '@/lib/reorder';
 import { useToast } from '@/hooks/use-toast';
@@ -74,7 +74,7 @@ export function WorkoutExercises({ workout, initiallyExpanded }: WorkoutExercise
     commitOrder(id, next);
     setFocusHandleOf(id); // the card changes place in the DOM; keep the keyboard / VoiceOver cursor on it
   };
-  const { draggingId, getHandleProps, placeholderRef, wasDragged } = useExerciseReorder({
+  const { draggingId, getHandleProps, placeholderRef, consumeDragClick } = useExerciseReorder({
     listRef,
     ids,
     onCommit: ({ id, ids: next }) => commitOrder(id, next),
@@ -115,18 +115,26 @@ export function WorkoutExercises({ workout, initiallyExpanded }: WorkoutExercise
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{announcement}</div>
 
       {reorderProblem?.workoutId === workout.id && (
-        <div role="alert" className="mb-4 flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-2 pl-3 text-sm">
-          <span className="min-w-0 flex-1">
+        <div role="alert" className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-2 pl-3 text-sm">
+          <span className="min-w-40 flex-1">
             {reorderProblem.kind === 'unsaved' ? t('reorder.failed') : t('reorder.rolledBack')}
           </span>
-          {reorderProblem.kind === 'unsaved' && (
-            <Button type="button" variant="outline" size="sm" className="h-11" onClick={() => { retryFailedSets().catch(() => {}); }}>
-              {t('sync.retry')}
+          {reorderProblem.kind === 'unsaved' ? (
+            // Still failing: the banner may only go away by fixing it (Retry) or explicitly giving the move up, so that it
+            // never disagrees with the sync indicator, which keeps showing the error until then.
+            <>
+              <Button type="button" variant="outline" size="sm" className="h-11" onClick={() => { retryFailedSets().catch(() => {}); }}>
+                {t('sync.retry')}
+              </Button>
+              <Button type="button" variant="ghost" size="sm" className="h-11" onClick={() => discardFailedOrder(workout.id)}>
+                {t('reorder.discard')}
+              </Button>
+            </>
+          ) : (
+            <Button type="button" variant="ghost" size="icon" className="h-11 w-11" aria-label={t('reorder.dismiss')} onClick={dismissReorderProblem}>
+              <X className="h-4 w-4" aria-hidden="true" />
             </Button>
           )}
-          <Button type="button" variant="ghost" size="icon" className="h-11 w-11" aria-label={t('reorder.dismiss')} onClick={dismissReorderProblem}>
-            <X className="h-4 w-4" aria-hidden="true" />
-          </Button>
         </div>
       )}
 
@@ -161,7 +169,7 @@ export function WorkoutExercises({ workout, initiallyExpanded }: WorkoutExercise
                 index,
                 total: workout.exercises.length,
                 handleProps: getHandleProps(workoutExercise.id),
-                wasDragged,
+                consumeDragClick,
                 onMoveUp: () => moveBy(workoutExercise.id, 'up'),
                 onMoveDown: () => moveBy(workoutExercise.id, 'down'),
               } : undefined}

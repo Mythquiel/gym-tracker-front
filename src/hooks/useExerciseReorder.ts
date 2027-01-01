@@ -25,6 +25,8 @@ interface Session {
   raf: number;
 }
 
+const isDocumentScroller = (el: HTMLElement) => el === document.scrollingElement || el === document.documentElement || el === document.body;
+
 export interface ReorderResult { id: string; from: number; to: number; ids: string[] }
 
 interface Options {
@@ -48,8 +50,8 @@ interface Options {
  * - Near the top/bottom edge of the scroll area (<main>) the area scrolls by itself; the card keeps following the finger.
  * - Escape or a cancelled pointer (phone call, system gesture) puts everything back.
  *
- * `getHandleProps(id)` returns what to spread on the handle button; `wasDragged()` is true for a moment after
- * a drag so the click that follows it can be ignored.
+ * `getHandleProps(id)` returns what to spread on the handle button; `consumeDragClick()` is true once after a drag
+ * (or until the next press) so the click that follows it can be ignored.
  */
 export function useExerciseReorder({ listRef, ids, onCommit, cardId = (id) => `we-${id}` }: Options) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -104,7 +106,7 @@ export function useExerciseReorder({ listRef, ids, onCommit, cardId = (id) => `w
     if (s.active) {
       clearStyles(s);
       dragged.current = true;
-      window.setTimeout(() => { dragged.current = false; }, 150);
+      // Stays true until the next press: the click that ends a drag must be ignored whenever it arrives.
       setDraggingId(null);
     }
     const current = idsRef.current;
@@ -124,7 +126,8 @@ export function useExerciseReorder({ listRef, ids, onCommit, cardId = (id) => `w
     if (!list || cards.some((c) => !c)) { stop(false); return; }
 
     const scrollTop = scroller?.scrollTop ?? 0;
-    const origin = scroller ? scroller.getBoundingClientRect().top : 0;
+    // When the page itself scrolls, positions are measured from the top of the document (origin 0), not of the scroller box.
+    const origin = scroller && !isDocumentScroller(scroller) ? scroller.getBoundingClientRect().top : 0;
     const boxes: Box[] = cards.map((c) => {
       const r = c!.getBoundingClientRect();
       return { top: r.top - origin + scrollTop, height: r.height };
@@ -149,7 +152,8 @@ export function useExerciseReorder({ listRef, ids, onCommit, cardId = (id) => `w
       const cur = session.current;
       if (!cur || !cur.active) return;
       if (cur.scroller) {
-        const r = cur.scroller.getBoundingClientRect();
+        // The document scroller's own box is as tall as the whole page: the visible part is the viewport.
+        const r = isDocumentScroller(cur.scroller) ? { top: 0, bottom: window.innerHeight } : cur.scroller.getBoundingClientRect();
         const speed = edgeScrollSpeed(cur.lastY, r.top, r.bottom);
         if (speed) {
           cur.scroller.scrollTop += speed;
@@ -181,6 +185,7 @@ export function useExerciseReorder({ listRef, ids, onCommit, cardId = (id) => `w
       if (session.current || (e.pointerType === 'mouse' && e.button !== 0)) return;
       // Also stops the menu from opening on press (it opens on a tap, see ReorderHandle) and text selection while dragging.
       e.preventDefault();
+      dragged.current = false;
       const from = idsRef.current.indexOf(id);
       if (from < 0) return;
       try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
@@ -205,6 +210,7 @@ export function useExerciseReorder({ listRef, ids, onCommit, cardId = (id) => `w
       const s = session.current;
       if (!s || s.pointerId !== e.pointerId) return;
       s.lastY = e.clientY;
+      update(); // the drop position is where the finger was lifted, not where the last move event was
       stop(true);
     },
     onPointerCancel: (e: ReactPointerEvent<HTMLElement>) => {
@@ -222,7 +228,7 @@ export function useExerciseReorder({ listRef, ids, onCommit, cardId = (id) => `w
     getHandleProps,
     /** Ref for the placeholder element that is rendered (inside the list) while `draggingId` is set. */
     placeholderRef,
-    /** True right after a drag ended: the click that follows must not open the menu. */
-    wasDragged: () => dragged.current,
+    /** True once after a drag (or until the next press): for the click that follows a drag, which must not open the menu. */
+    consumeDragClick: () => { const was = dragged.current; dragged.current = false; return was; },
   };
 }
