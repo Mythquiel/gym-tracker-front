@@ -55,9 +55,9 @@ export function Header({ activeWorkout = false }: { activeWorkout?: boolean }) {
           <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0"
             aria-label={t(settings.darkMode ? 'nav.lightMode' : 'nav.darkMode')}
             onClick={async () => {
-              // The theme changes at once; if the server did not take it, say so (Settings has a retry button for this).
+              // The theme changes at once; if the server did not take it, the store puts the old theme back and we say so.
               if (!(await updateSettings({ darkMode: !settings.darkMode }))) {
-                toast({ title: t('sync.saveFailedTitle'), variant: 'destructive' });
+                toast({ title: t('sync.saveFailedTitle'), description: t('settings.revertedDesc'), variant: 'destructive' });
               }
             }}>
             {settings.darkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}

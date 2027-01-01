@@ -77,8 +77,12 @@ interface GymState {
   removeEmptySets: (workoutId: string) => Promise<number>;
 
   // Settings
-  /** Applies at once; resolves with false when the server did not accept the change. */
-  updateSettings: (settings: Partial<UserSettings>) => Promise<boolean>;
+  /**
+   * Applies at once and resolves with true once the server took it. When the server refuses (resolves false), the change is
+   * rolled back to the previous values. With `optimistic: false` (forms that keep their own draft) nothing is applied
+   * until the server has accepted it, so a failure leaves the store - and the draft on screen - as it was.
+   */
+  updateSettings: (settings: Partial<UserSettings>, options?: { optimistic?: boolean }) => Promise<boolean>;
 
   // Computed
   getPersonalRecords: () => PersonalRecord[];
@@ -174,6 +178,16 @@ const initialLoadState = (): Record<Resource, LoadState> => ({
   exercises: INITIAL_LOAD_STATE,
   profile: INITIAL_LOAD_STATE,
 });
+
+function sameValue(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function pickSettings(settings: UserSettings, keys: (keyof UserSettings)[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of keys) out[key] = settings[key];
+  return out;
+}
 
 const isOnline = () => typeof navigator === 'undefined' || navigator.onLine !== false;
 
@@ -484,11 +498,13 @@ export const useGymStore = create<GymState>()(
     },
 
     // Settings
-    updateSettings: async (updates) => {
-      // Optimistic update
-      set((state) => {
-        Object.assign(state.settings, updates);
-      });
+    updateSettings: async (updates, options) => {
+      const optimistic = options?.optimistic ?? true;
+      // Only the profile fields are rolled back: the language lives on this device and is never refused by anything.
+      const keys = (Object.keys(updates) as (keyof UserSettings)[]).filter((k) => k !== 'language');
+      const previous = pickSettings(get().settings, keys);
+      const apply = () => set((state) => { Object.assign(state.settings, updates); });
+      if (optimistic) apply();
       // Persist language locally (not in profile)
       if (updates.language) {
         localStorage.setItem('gym-language', updates.language);
@@ -507,8 +523,19 @@ export const useGymStore = create<GymState>()(
           // The API clears the value with "none"; null in the store means "not given".
           sex: updates.sex === undefined ? undefined : updates.sex ?? 'none',
         });
+        if (!optimistic) apply();
         return true;
       } catch (err: any) {
+        // The server did not take it: the screen goes back to what the server has, so leaving and returning
+        // (or reloading) never shows a value that was not saved. A field the user has changed again meanwhile is left alone.
+        if (optimistic) {
+          set((state) => {
+            const settings = state.settings as unknown as Record<string, unknown>;
+            for (const key of keys) {
+              if (sameValue(settings[key], updates[key])) settings[key] = previous[key];
+            }
+          });
+        }
         set({ error: err.message });
         return false;
       }

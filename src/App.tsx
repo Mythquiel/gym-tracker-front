@@ -95,15 +95,15 @@ function App() {
           <Route element={<ProtectedRoute />}>
             <Route path="/" element={<Layout />}>
               <Route index element={<Navigate to="/dashboard" replace />} />
-              <Route path="dashboard" element={<LoadGate resources={['workouts']} title="nav.dashboard"><Dashboard /></LoadGate>} />
-              <Route path="workouts" element={<LoadGate resources={['workouts']} title="workouts.title"><WorkoutsPage /></LoadGate>} />
-              <Route path="workouts/:id" element={<LoadGate resources={['workouts']} title="nav.workouts"><WorkoutDetailPage /></LoadGate>} />
-              <Route path="workouts/:id/edit" element={<LoadGate resources={['workouts']} title="nav.workouts"><EditWorkoutPage /></LoadGate>} />
+              <Route path="dashboard" element={<LoadGate resources={['workouts']} soft={['profile']} title="nav.dashboard"><Dashboard /></LoadGate>} />
+              <Route path="workouts" element={<LoadGate resources={['workouts']} soft={['profile']} title="workouts.title"><WorkoutsPage /></LoadGate>} />
+              <Route path="workouts/:id" element={<LoadGate resources={['workouts']} soft={['profile']} title="nav.workouts"><WorkoutDetailPage /></LoadGate>} />
+              <Route path="workouts/:id/edit" element={<LoadGate resources={['workouts']} soft={['exercises', 'profile']} title="nav.workouts"><EditWorkoutPage /></LoadGate>} />
               <Route path="workouts/new" element={<NewWorkoutPage />} />
-              <Route path="workouts/active/:id" element={<LoadGate resources={['workouts']} title="nav.workouts"><ActiveWorkoutPage /></LoadGate>} />
-              <Route path="progress" element={<LoadGate resources={['workouts', 'exercises']} title="progress.title"><ProgressPage /></LoadGate>} />
-              <Route path="exercises" element={<LoadGate resources={['exercises']} title="exerciseLibrary.title"><ExerciseLibraryPage /></LoadGate>} />
-              <Route path="exercises/:id" element={<LoadGate resources={['exercises']} title="nav.exercises"><ExerciseDetailPage /></LoadGate>} />
+              <Route path="workouts/active/:id" element={<LoadGate resources={['workouts']} soft={['exercises', 'profile']} title="nav.workouts"><ActiveWorkoutPage /></LoadGate>} />
+              <Route path="progress" element={<LoadGate resources={['workouts', 'exercises']} soft={['profile']} title="progress.title"><ProgressPage /></LoadGate>} />
+              <Route path="exercises" element={<LoadGate resources={['exercises']} soft={['profile', 'workouts']} title="exerciseLibrary.title"><ExerciseLibraryPage /></LoadGate>} />
+              <Route path="exercises/:id" element={<LoadGate resources={['exercises']} soft={['workouts', 'profile']} title="nav.exercises"><ExerciseDetailPage /></LoadGate>} />
               <Route path="settings" element={<SettingsPage />} />
               <Route element={<AdminRoute />}>
                 <Route path="admin" element={<AdminPage />} />

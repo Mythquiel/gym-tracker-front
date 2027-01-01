@@ -8,11 +8,16 @@ import { cn } from '@/lib/utils';
  * Always occupies one line (h-5) - also when there is nothing to say - so it never moves the content around; the retry
  * button gets its 44 px tap target from negative margins instead of a taller line. Icon + text, never colour alone.
  */
-export function SaveStatus({ phase, onRetry, unsaved = false, className }: {
+export function SaveStatus({ phase, onRetry, unsaved = false, reverted = false, className }: {
   phase: SavePhase;
   onRetry: () => void;
   /** The form has edits that were not saved yet (shown unless a save is running or failed). */
   unsaved?: boolean;
+  /**
+   * For settings that are applied at once: a refused save rolls the control back to the saved value, and the error text
+   * says so. "Retry" then applies the change again. (Draft forms keep what the user typed instead.)
+   */
+  reverted?: boolean;
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -25,7 +30,7 @@ export function SaveStatus({ phase, onRetry, unsaved = false, className }: {
           className="-my-3 flex min-h-11 items-center gap-1 rounded-md pr-3 font-medium text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-          {t('sync.error')} — {t('sync.retry')}
+          {t(reverted ? 'settings.notSavedReverted' : 'sync.error')} — {t('sync.retry')}
         </button>
       ) : phase === 'saving' ? (
         <span className="flex items-center gap-1 text-muted-foreground">

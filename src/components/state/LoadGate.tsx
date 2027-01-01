@@ -4,6 +4,7 @@ import { useTranslation } from '@/i18n/useTranslation';
 import { combineViews, viewOf, type Resource } from '@/lib/loadState';
 import type { TranslationKey } from '@/i18n/translations';
 import { ErrorState } from './ErrorState';
+import { SoftLoadWarning } from './SoftLoadWarning';
 import { PageSkeleton } from './PageSkeleton';
 
 const ERROR_TITLE: Record<Resource, TranslationKey> = {
@@ -15,6 +16,11 @@ const ERROR_TITLE: Record<Resource, TranslationKey> = {
 interface LoadGateProps {
   /** Everything the page needs before it can say anything true about the data (including "nothing here"). */
   resources: Resource[];
+  /**
+   * Data the page can live without but that changes what it shows (units, calorie figures, the exercise list, history).
+   * A failed load does not block the page: a small warning with a retry appears above it.
+   */
+  soft?: Resource[];
   /** Page heading, shown while loading or after a failure so the page never has no h1. */
   title?: TranslationKey;
   children: ReactNode;
@@ -24,7 +30,7 @@ interface LoadGateProps {
  * Shows a skeleton while the resources load for the first time, an error state with "Try again" when they failed,
  * and the page once they are there. So a page only ever renders its "empty" message for a response that really was empty.
  */
-export function LoadGate({ resources, title, children }: LoadGateProps) {
+export function LoadGate({ resources, soft = [], title, children }: LoadGateProps) {
   const loadState = useGymStore((s) => s.loadState);
   const retryLoad = useGymStore((s) => s.retryLoad);
   const { t } = useTranslation();
@@ -53,5 +59,10 @@ export function LoadGate({ resources, title, children }: LoadGateProps) {
   }
 
   if (view === 'loading') return <PageSkeleton title={heading} />;
-  return <>{children}</>;
+  return (
+    <>
+      {soft.length > 0 && <SoftLoadWarning resources={soft} className="mx-auto mb-4 max-w-4xl" />}
+      {children}
+    </>
+  );
 }

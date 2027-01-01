@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -28,7 +28,9 @@ import { SaveStatus } from '@/components/state/SaveStatus';
 import { ErrorState } from '@/components/state/ErrorState';
 import { PasswordInput } from '@/components/auth/PasswordInput';
 import { FormError } from '@/components/auth/FormError';
-import { authErrorMessage } from '@/lib/authErrors';
+import { FieldError } from '@/components/auth/FieldError';
+import { authErrorKind, authErrorMessage } from '@/lib/authErrors';
+import { validatePasswordChange, type PasswordChangeField } from '@/lib/authValidation';
 import { cn } from '@/lib/utils';
 
 const BODY_PART_KEYS: { value: string; key: TranslationKey }[] = [
@@ -46,8 +48,6 @@ const BODY_PART_KEYS: { value: string; key: TranslationKey }[] = [
 ];
 
 const EQUIP_PREF_OPTIONS = EQUIPMENT_FILTER_GROUPS.filter(g => g.value !== 'all');
-
-const INVALID_INPUT = 'aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive';
 
 function sameSet(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((v) => b.includes(v));
@@ -196,18 +196,26 @@ function CaloriesCard({ locked }: { locked: boolean }) {
   const complete = !!settings.bodyWeightKg && !!settings.heightCm && !!settings.ageYears;
   const errors = visibleFieldErrors(values, touched);
   const saving = dataStatus.phase === 'saving';
+  const latestBody = useRef({ valid, weightValue, heightValue, ageValue, sex });
+  latestBody.current = { valid, weightValue, heightValue, ageValue, sex };
 
   const handleToggle = (enabled: boolean) =>
     void toggleStatus.save('calories-enabled', () => updateSettings({ caloriesEnabled: enabled }));
 
   const handleSave = () => {
     if (!valid || saving) return;
-    void dataStatus.save('body-data', () => updateSettings({
-      bodyWeightKg: weightValue,
-      heightCm: heightValue,
-      ageYears: ageValue,
-      sex: sex === 'none' ? null : sex,
-    }));
+    // Not applied before the server accepts it: the typed values stay in the form if saving fails. Retry sends what is
+    // in the form at that moment (read from a ref), never an older copy.
+    void dataStatus.save('body-data', async () => {
+      const latest = latestBody.current;
+      if (!latest.valid) return false;
+      return updateSettings({
+        bodyWeightKg: latest.weightValue,
+        heightCm: latest.heightValue,
+        ageYears: latest.ageValue,
+        sex: latest.sex === 'none' ? null : latest.sex,
+      }, { optimistic: false });
+    });
   };
 
   const fields: { field: BodyField; id: string; label: TranslationKey; inputMode: 'decimal' | 'numeric'; autoComplete?: string }[] = [
@@ -237,7 +245,7 @@ function CaloriesCard({ locked }: { locked: boolean }) {
             disabled={locked}
           />
         </div>
-        <SaveStatus phase={toggleStatus.phase} onRetry={toggleStatus.retry} className="-mt-2" />
+        <SaveStatus phase={toggleStatus.phase} onRetry={toggleStatus.retry} reverted className="-mt-2" />
 
         {settings.caloriesEnabled && (
           <div className="space-y-4 border-t pt-4">
@@ -262,7 +270,6 @@ function CaloriesCard({ locked }: { locked: boolean }) {
                       onBlur={() => setTouched((tc) => ({ ...tc, [field]: true }))}
                       aria-invalid={invalid}
                       aria-describedby={invalid ? `${id}-error` : undefined}
-                      className={INVALID_INPUT}
                     />
                   </div>
                 );
@@ -325,13 +332,20 @@ function PreferencesCard({ locked }: { locked: boolean }) {
   const dirty = !sameSet(hidden, settings.hiddenBodyParts) || !sameSet(hiddenEquip, settings.hiddenEquipment);
   const totalHidden = hidden.length + hiddenEquip.length;
   const saving = status.phase === 'saving';
+  const latestDraft = useRef({ hidden, hiddenEquip });
+  latestDraft.current = { hidden, hiddenEquip };
 
   const toggle = (list: string[], value: string) =>
     list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 
   const handleSave = () => {
     if (saving) return;
-    void status.save('preferences', () => updateSettings({ hiddenBodyParts: hidden, hiddenEquipment: hiddenEquip }));
+    // The draft stays in the form if saving fails; the store only changes once the server accepted it. Retry sends the
+    // draft as it is then (ref), not the copy from the failed attempt.
+    void status.save('preferences', () => updateSettings(
+      { hiddenBodyParts: latestDraft.current.hidden, hiddenEquipment: latestDraft.current.hiddenEquip },
+      { optimistic: false },
+    ));
   };
 
   const handleDiscard = () => {
@@ -405,39 +419,64 @@ function PreferencesCard({ locked }: { locked: boolean }) {
 
 function ChangePasswordCard() {
   const { t } = useTranslation();
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [values, setValues] = useState<Record<PasswordChangeField, string>>({ current: '', new: '', confirm: '' });
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<PasswordChangeField, TranslationKey>>>({});
   const [changing, setChanging] = useState(false);
-  const [error, setError] = useState<{ field: 'new' | 'confirm' | 'current' | null; text: string } | null>(null);
+  const [serverError, setServerError] = useState('');
+  const [currentRejected, setCurrentRejected] = useState(false);
   const [done, setDone] = useState(false);
+  const IDS: Record<PasswordChangeField, string> = { current: 'currentPassword', new: 'newPassword', confirm: 'confirmPassword' };
+
+  const edit = (field: PasswordChangeField) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    setValues((v) => ({ ...v, [field]: e.target.value }));
+    if (fieldErrors[field]) setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+    if (field === 'current') setCurrentRejected(false);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (changing) return;
     setDone(false);
-    if (newPassword.length < 6) {
-      setError({ field: 'new', text: t('toast.passwordTooShort') });
+    setServerError('');
+    setCurrentRejected(false);
+    // noValidate: required / minLength are checked here so the message is localized and next to the field.
+    const errors = validatePasswordChange(values);
+    setFieldErrors(errors);
+    const first = (['current', 'new', 'confirm'] as PasswordChangeField[]).find((f) => errors[f]);
+    if (first) {
+      document.getElementById(IDS[first])?.focus();
       return;
     }
-    if (newPassword !== confirmPassword) {
-      setError({ field: 'confirm', text: t('toast.passwordsMismatch') });
-      return;
-    }
-    setError(null);
     setChanging(true);
     try {
-      await authApi.changePassword({ currentPassword, newPassword });
+      await authApi.changePassword({ currentPassword: values.current, newPassword: values.new });
       setDone(true);
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
+      setValues({ current: '', new: '', confirm: '' });
     } catch (err: unknown) {
-      setError({ field: null, text: authErrorMessage(err, navigator.onLine !== false, t, 'toast.passwordChangeError') });
+      const online = navigator.onLine !== false;
+      if (authErrorKind(err, online) === 'invalid-credentials') {
+        // A 401 here means the current password is wrong, not that the login failed.
+        setCurrentRejected(true);
+        setFieldErrors({ current: 'settings.currentPasswordWrong' });
+        document.getElementById(IDS.current)?.focus();
+      } else {
+        setServerError(authErrorMessage(err, online, t, 'toast.passwordChangeError'));
+      }
     } finally {
       setChanging(false);
     }
   };
+
+  const fieldProps = (field: PasswordChangeField, hint?: string) => ({
+    id: IDS[field],
+    value: values[field],
+    onChange: edit(field),
+    'aria-invalid': !!fieldErrors[field] || (field === 'current' && currentRejected),
+    'aria-describedby': [fieldErrors[field] ? `${IDS[field]}-error` : null, hint ?? null].filter(Boolean).join(' ') || undefined,
+  });
+  const fieldError = (field: PasswordChangeField) => fieldErrors[field]
+    ? <FieldError id={`${IDS[field]}-error`}>{t(fieldErrors[field]!)}</FieldError>
+    : null;
 
   return (
     <Card>
@@ -446,8 +485,8 @@ function ChangePasswordCard() {
         <CardDescription>{t('settings.changePasswordDesc')}</CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-4" aria-busy={changing}>
-          {error && <FormError id="password-error">{error.text}</FormError>}
+        <form onSubmit={handleSubmit} noValidate className="space-y-4" aria-busy={changing}>
+          {serverError && <FormError id="password-error">{serverError}</FormError>}
           {done && (
             <p role="status" className="flex items-start gap-2 rounded-md bg-primary/10 p-3 text-sm">
               <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -456,45 +495,19 @@ function ChangePasswordCard() {
           )}
           <div className="space-y-2">
             <Label htmlFor="currentPassword">{t('settings.currentPassword')}</Label>
-            <PasswordInput
-              id="currentPassword"
-              name="current-password"
-              autoComplete="current-password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              required
-            />
+            <PasswordInput name="current-password" autoComplete="current-password" required {...fieldProps('current')} />
+            {fieldError('current')}
           </div>
           <div className="space-y-2">
             <Label htmlFor="newPassword">{t('settings.newPassword')}</Label>
-            <PasswordInput
-              id="newPassword"
-              name="new-password"
-              autoComplete="new-password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              required
-              minLength={6}
-              aria-invalid={error?.field === 'new'}
-              aria-describedby={error?.field === 'new' ? 'password-error newPassword-hint' : 'newPassword-hint'}
-              className={INVALID_INPUT}
-            />
+            <PasswordInput name="new-password" autoComplete="new-password" required minLength={6} {...fieldProps('new', 'newPassword-hint')} />
             <p id="newPassword-hint" className="text-xs text-muted-foreground">{t('settings.passwordRequirements')}</p>
+            {fieldError('new')}
           </div>
           <div className="space-y-2">
             <Label htmlFor="confirmPassword">{t('settings.confirmPassword')}</Label>
-            <PasswordInput
-              id="confirmPassword"
-              name="confirm-password"
-              autoComplete="new-password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              required
-              minLength={6}
-              aria-invalid={error?.field === 'confirm'}
-              aria-describedby={error?.field === 'confirm' ? 'password-error' : undefined}
-              className={INVALID_INPUT}
-            />
+            <PasswordInput name="confirm-password" autoComplete="new-password" required minLength={6} {...fieldProps('confirm')} />
+            {fieldError('confirm')}
           </div>
           <Button type="submit" disabled={changing} className="h-11 w-full">
             {changing ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Lock aria-hidden="true" />}
@@ -581,7 +594,7 @@ export function SettingsPage() {
                   </Button>
                 )}
               </SettingRow>
-              <SaveStatus phase={appearanceStatus.phase} onRetry={appearanceStatus.retry} />
+              <SaveStatus phase={appearanceStatus.phase} onRetry={appearanceStatus.retry} reverted />
             </div>
             <SettingRow label={t('settings.language')} description={`${t('settings.languageDesc')}. ${t('settings.storedOnDevice')}`} controlId="language">
               {(describedBy) => (
@@ -655,7 +668,7 @@ export function SettingsPage() {
                 </Select>
               )}
             </SettingRow>
-            <SaveStatus phase={trainingStatus.phase} onRetry={trainingStatus.retry} className="-mt-2" />
+            <SaveStatus phase={trainingStatus.phase} onRetry={trainingStatus.retry} reverted className="-mt-2" />
           </CardContent>
         </Card>
 
