@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_COLLAPSE_CONFIG,
   expandedAt,
+  rebaseAt,
   nextCollapseState,
   type CollapseConfig,
   type CollapseState,
+  type ScrollSample,
 } from './collapseOnScroll';
 
 const cfg: CollapseConfig = DEFAULT_COLLAPSE_CONFIG;
@@ -12,7 +14,7 @@ const up: CollapseConfig = { ...cfg, expandTravel: 48 };
 const base = { maxScroll: 5000, freed: 200 };
 
 /** Feeds a scroll path through the reducer; returns the collapsed flag after each step. */
-function run(path: number[], config: CollapseConfig, start: CollapseState = expandedAt(0), sample = base) {
+function run(path: number[], config: CollapseConfig, start: CollapseState = expandedAt(0), sample: Omit<ScrollSample, 'scrollTop'> = base) {
   let state = start;
   const flags: boolean[] = [];
   for (const scrollTop of path) {
@@ -99,5 +101,34 @@ describe('collapseOnScroll', () => {
   it('expandedAt anchors the downward travel at the current position', () => {
     expect(expandedAt(300)).toEqual({ collapsed: false, anchor: 300 });
     expect(expandedAt(-5)).toEqual({ collapsed: false, anchor: 0 });
+  });
+
+  it('does not collapse where giving the height back could push scrollTop into the top zone', () => {
+    // freed 200: at 100px the anchoring could move the list to ~0 (top zone) and expand the bar again at once.
+    expect(run([0, 50, 100, 150, 220], cfg, expandedAt(0), { maxScroll: 5000, freed: 200, contentAbove: true }).flags).toEqual([false, false, false, false, true]);
+    // A bar outside the scroller (the scroller grows instead) has no such shift.
+    expect(run([0, 50, 100], cfg, expandedAt(0), { maxScroll: 5000, freed: 200 }).flags).toEqual([false, true, true]);
+  });
+});
+
+describe('rebaseAt', () => {
+  it('re-measures the travel from the given position and keeps the collapsed flag', () => {
+    expect(rebaseAt({ collapsed: true, anchor: 400 }, 350)).toEqual({ collapsed: true, anchor: 350 });
+    expect(rebaseAt({ collapsed: false, anchor: 10 }, 60)).toEqual({ collapsed: false, anchor: 60 });
+  });
+
+  it('a layout-induced scroll jump after a flip is not read as a reversal', () => {
+    // Collapsed at 300; the browser then pulls scrollTop back by 52 (anchoring). Rebased, it is no upward travel.
+    let state: CollapseState = rebaseAt({ collapsed: true, anchor: 300 }, 248);
+    state = nextCollapseState(state, { ...base, scrollTop: 240 }, up);
+    expect(state.collapsed).toBe(true);
+    // Without the rebase the same two moves (300 -> 248 -> 240) would be 60px of upward travel and expand it.
+    const naive = nextCollapseState({ collapsed: true, anchor: 300 }, { ...base, scrollTop: 240 }, up);
+    expect(naive.collapsed).toBe(false);
+  });
+
+  it('returns the same object when the anchor is already there', () => {
+    const s: CollapseState = { collapsed: true, anchor: 100 };
+    expect(rebaseAt(s, 100)).toBe(s);
   });
 });

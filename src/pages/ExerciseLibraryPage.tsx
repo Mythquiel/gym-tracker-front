@@ -111,6 +111,7 @@ export function ExerciseLibraryPage() {
   // or reaching the top shows it again. The row's height plus the 0.5rem gap is what the collapse gives back.
   const { collapsed: quickRowCollapsed } = useCollapseOnScroll(scrollElement, {
     config: { expandTravel: 48 },
+    contentAbove: true,
     getFreed: () => (quickRowRef.current?.offsetHeight ?? 0) + 8,
   });
   const columns = useColumns();

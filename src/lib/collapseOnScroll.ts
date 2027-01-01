@@ -40,10 +40,26 @@ export interface ScrollSample {
   maxScroll: number;
   /** How many px of height the collapse gives back (it shrinks the content or grows the scroller by this much). */
   freed: number;
+  /**
+   * Whether the collapse shrinks content that lies ABOVE the visible rows of the scroller (a sticky bar inside it), so that a
+   * browser with scroll anchoring lowers scrollTop by `freed`. False when the scroller itself grows (a bar outside it).
+   */
+  contentAbove?: boolean;
 }
 
 export function expandedAt(scrollTop: number): CollapseState {
   return { collapsed: false, anchor: Math.max(0, scrollTop) };
+}
+
+/**
+ * The same state with its travel measured from `scrollTop`. Used for the scroll events that follow a collapse/expand:
+ * the layout change itself can move scrollTop (Chrome's scroll anchoring keeps the content in place by adding or
+ * subtracting the height that was gained or lost), and that is not the user scrolling. Without this the move of
+ * 40-50px would count as a scroll in the opposite direction and flip the bar back, over and over.
+ */
+export function rebaseAt(state: CollapseState, scrollTop: number): CollapseState {
+  const anchor = Math.max(0, scrollTop);
+  return state.anchor === anchor ? state : { collapsed: state.collapsed, anchor };
 }
 
 /**
@@ -62,7 +78,12 @@ export function nextCollapseState(state: CollapseState, sample: ScrollSample, co
 
   if (!state.collapsed) {
     const anchor = Math.min(state.anchor, top);
-    const wantsCollapse = top >= config.collapseAfter && top - anchor >= config.collapseTravel;
+    // With content above the rows, `top - freed` must stay out of the top zone: if the browser takes the lost height
+    // off scrollTop to keep the rows in place, the bar would land in the top zone and expand again straight away.
+    const wantsCollapse =
+      top >= config.collapseAfter &&
+      (!sample.contentAbove || top - Math.max(0, sample.freed) > config.topZone) &&
+      top - anchor >= config.collapseTravel;
     if (wantsCollapse && maxScroll - top >= Math.max(0, sample.freed) + config.roomMargin) {
       return { collapsed: true, anchor: top };
     }
