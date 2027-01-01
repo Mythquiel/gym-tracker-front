@@ -17,6 +17,7 @@ import { FavouriteButton } from './FavouriteButton';
 import { VirtualExerciseList } from './VirtualExerciseList';
 import { useExerciseSort } from '@/lib/exerciseSort';
 import { countActiveFilters, EMPTY_FILTERS, type ExerciseFilters } from '@/lib/exerciseFilters';
+import { isSearchSubmit } from '@/lib/keyboardViewport';
 import { useExerciseList, type ExerciseSegment } from '@/hooks/useExerciseList';
 
 interface ExerciseSelectorProps {
@@ -38,6 +39,7 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
   // The element that scrolls the list; set as a callback ref because the dialog content mounts only while open.
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const pointerType = useRef('');
 
   const { items, segment: activeSegment, favouriteCount, recentCount } = useExerciseList({
     search,
@@ -116,7 +118,11 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   // The search key closes the keyboard; the phrase and the results stay.
-                  onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                  onKeyDown={(e) => {
+                    if (!isSearchSubmit(e)) return; // not while an IME composition is being confirmed
+                    e.preventDefault();
+                    e.currentTarget.blur();
+                  }}
                   className="h-11 pl-9 pr-10"
                 />
                 {search && (
@@ -179,8 +185,13 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
           {/* The one bounded scroll area (flex + min-h-0): on iOS this scrolls the list instead of the page behind it. */}
           <div
             ref={setScrollElement}
-            // Tapping a result must not take focus from the field first: that would close the keyboard and shift the list under the finger.
-            onMouseDown={(e) => { if (document.activeElement === searchRef.current) e.preventDefault(); }}
+            // A tap on a result must not take focus from the field first: that would close the keyboard and shift the list
+            // under the finger. Touch only: with a mouse this would block scrollbar dragging, text selection and focusing
+            // the favourite button. The touch's pointerdown comes before the emulated mousedown that moves focus.
+            onPointerDown={(e) => { pointerType.current = e.pointerType; }}
+            onMouseDown={(e) => {
+              if (pointerType.current === 'touch' && document.activeElement === searchRef.current) e.preventDefault();
+            }}
             className="-mx-1 min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-1 [-webkit-overflow-scrolling:touch]"
           >
             {items.length === 0 ? (
