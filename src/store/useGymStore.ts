@@ -13,6 +13,15 @@ import { workoutApi, exerciseApi, profileApi, migrateApi } from '@/api/workoutSe
 import { createWriteQueue, isRetryableError, type SyncStatus } from './setWriteQueue';
 import { clearClockState } from '@/lib/workoutClock';
 import { findEmptySets } from '@/lib/sets';
+import {
+  INITIAL_LOAD_STATE,
+  classifyLoadError,
+  loadFailed,
+  loadStarted,
+  loadSucceeded,
+  type LoadState,
+  type Resource,
+} from '@/lib/loadState';
 
 export { SetSaveError, type SyncStatus } from './setWriteQueue';
 
@@ -23,6 +32,8 @@ interface GymState {
   settings: UserSettings;
   loading: boolean;
   error: string | null;
+  /** Per resource: loading / failed / loaded. Lets a page tell "could not load" from "nothing there". */
+  loadState: Record<Resource, LoadState>;
   /** How many set writes are waiting, running or failed (see useSyncStatus). */
   syncStatus: SyncStatus;
 
@@ -31,6 +42,8 @@ interface GymState {
   fetchExercises: () => Promise<void>;
   fetchProfile: () => Promise<void>;
   initializeData: () => Promise<void>;
+  /** Loads one resource again (the "Retry" button of an error state). */
+  retryLoad: (resource: Resource) => Promise<void>;
 
   // Workout CRUD
   addWorkout: (workout: { name: string; date: string; duration?: number; completed?: boolean; notes?: string }) => Promise<string>;
@@ -156,6 +169,14 @@ function lastEntered<K extends 'reps' | 'weight' | 'duration' | 'distance'>(sets
 
 const WORKOUT_PAGE_SIZE = 200;
 
+const initialLoadState = (): Record<Resource, LoadState> => ({
+  workouts: INITIAL_LOAD_STATE,
+  exercises: INITIAL_LOAD_STATE,
+  profile: INITIAL_LOAD_STATE,
+});
+
+const isOnline = () => typeof navigator === 'undefined' || navigator.onLine !== false;
+
 const initialSettings: UserSettings = {
   weightUnit: 'kg',
   darkMode: true,
@@ -179,10 +200,12 @@ export const useGymStore = create<GymState>()(
     settings: initialSettings,
     loading: false,
     error: null,
+    loadState: initialLoadState(),
     syncStatus: { pending: 0, inFlight: 0, failed: 0 },
 
     // Data fetching
     fetchWorkouts: async () => {
+      set((state) => { state.loadState.workouts = loadStarted(state.loadState.workouts); });
       try {
         // One big first page keeps the common case to a single request; the rest (if any) is fetched in parallel.
         const first = await workoutApi.list(0, WORKOUT_PAGE_SIZE);
@@ -196,22 +219,36 @@ export const useGymStore = create<GymState>()(
           for (const page of rest) for (const w of page.workouts) if (!byId.has(w.id)) byId.set(w.id, w);
           workouts = [...byId.values()];
         }
-        set({ workouts });
+        set((state) => {
+          state.workouts = workouts;
+          state.loadState.workouts = loadSucceeded();
+        });
       } catch (err: any) {
-        set({ error: err.message });
+        set((state) => {
+          state.error = err.message;
+          state.loadState.workouts = loadFailed(state.loadState.workouts, classifyLoadError(err, isOnline()));
+        });
       }
     },
 
     fetchExercises: async () => {
+      set((state) => { state.loadState.exercises = loadStarted(state.loadState.exercises); });
       try {
         const exercises = await exerciseApi.list();
-        set({ exercises });
+        set((state) => {
+          state.exercises = exercises;
+          state.loadState.exercises = loadSucceeded();
+        });
       } catch (err: any) {
-        set({ error: err.message });
+        set((state) => {
+          state.error = err.message;
+          state.loadState.exercises = loadFailed(state.loadState.exercises, classifyLoadError(err, isOnline()));
+        });
       }
     },
 
     fetchProfile: async () => {
+      set((state) => { state.loadState.profile = loadStarted(state.loadState.profile); });
       try {
         const profile = await profileApi.get();
         set((state) => {
@@ -225,14 +262,26 @@ export const useGymStore = create<GymState>()(
           state.settings.heightCm = profile.heightCm ?? null;
           state.settings.ageYears = profile.ageYears ?? null;
           state.settings.sex = profile.sex ?? null;
+          state.loadState.profile = loadSucceeded();
         });
       } catch (err: any) {
-        set({ error: err.message });
+        set((state) => {
+          state.error = err.message;
+          state.loadState.profile = loadFailed(state.loadState.profile, classifyLoadError(err, isOnline()));
+        });
       }
     },
 
+    retryLoad: async (resource) => {
+      if (resource === 'workouts') await get().fetchWorkouts();
+      else if (resource === 'exercises') await get().fetchExercises();
+      else await get().fetchProfile();
+    },
+
     initializeData: async () => {
-      set({ loading: true, error: null });
+      // A fresh start (first load, or another account after logout): what is in the store may belong to someone else,
+      // so it counts as "not loaded" until this load has succeeded.
+      set({ loading: true, error: null, loadState: initialLoadState() });
       try {
         await Promise.all([
           get().fetchWorkouts(),
@@ -490,6 +539,7 @@ export const useGymStore = create<GymState>()(
         workouts: [],
         exercises: [],
         settings: initialSettings,
+        loadState: initialLoadState(),
       });
     },
 

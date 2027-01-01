@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Check, CheckCircle2, Copy, Link2, Mail, RefreshCw, TriangleAlert } from 'lucide-react';
+import { Check, CheckCircle2, Copy, Link2, Mail, RefreshCw, Ticket, TriangleAlert } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,6 +16,9 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from '@/i18n/useTranslation';
 import { inviteApi, InviteCode } from '@/api/inviteService';
+import { ErrorState } from '@/components/state/ErrorState';
+import { EmptyState } from '@/components/state/EmptyState';
+import { classifyLoadError, type LoadErrorKind } from '@/lib/loadState';
 
 type MailLanguage = 'pl' | 'en';
 
@@ -39,17 +42,17 @@ export function AdminPage() {
   const [createdEmail, setCreatedEmail] = useState('');
 
   const [codes, setCodes] = useState<InviteCode[] | null>(null);
-  const [listError, setListError] = useState(false);
+  const [listError, setListError] = useState<LoadErrorKind | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const loadCodes = useCallback(async () => {
     setRefreshing(true);
-    setListError(false);
+    setListError(null);
     try {
       const { data } = await inviteApi.list();
       setCodes(data);
-    } catch {
-      setListError(true);
+    } catch (err) {
+      setListError(classifyLoadError(err, navigator.onLine !== false));
     } finally {
       setRefreshing(false);
     }
@@ -207,21 +210,20 @@ export function AdminPage() {
         </CardHeader>
         <CardContent>
           {codes === null && !listError && (
-            <div className="space-y-3">
-              <Skeleton className="h-16 w-full" />
-              <Skeleton className="h-16 w-full" />
+            <div className="space-y-3" role="status" aria-busy="true">
+              <span className="sr-only">{t('state.loading')}</span>
+              <Skeleton className="h-16 w-full" aria-hidden="true" />
+              <Skeleton className="h-16 w-full" aria-hidden="true" />
             </div>
           )}
 
+          {/* A failed load is not "no codes": say so, and let the user try again (codes we already have stay below). */}
           {listError && (
-            <p className="text-sm text-destructive flex items-center gap-2">
-              <TriangleAlert className="h-4 w-4" />
-              {t('admin.listError')}
-            </p>
+            <ErrorState compact title={t('state.error.inviteCodes')} kind={listError} onRetry={loadCodes} retrying={refreshing} />
           )}
 
-          {codes && codes.length === 0 && (
-            <p className="text-sm text-muted-foreground">{t('admin.listEmpty')}</p>
+          {codes && codes.length === 0 && !listError && (
+            <EmptyState compact icon={Ticket} message={t('admin.listEmpty')} />
           )}
 
           {codes && codes.length > 0 && (
