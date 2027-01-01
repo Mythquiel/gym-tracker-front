@@ -72,16 +72,18 @@ function Section({ id, title, description, children }: {
 }
 
 /** A labelled setting: text on the left, the control on the right (below it on phones). */
-function SettingRow({ label, description, controlId, children }: {
+function SettingRow({ label, description, controlId, inline = false, children }: {
   label: string;
   description?: string;
+  /** Small control (an icon button): stays beside the text on phones too. */
+  inline?: boolean;
   /** id of the control the label points to. Without it the label is plain text and the control is named otherwise. */
   controlId?: string;
   children: (describedBy: string | undefined) => React.ReactNode;
 }) {
   const descId = useId();
   return (
-    <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+    <div className={cn('flex gap-2 sm:items-center sm:justify-between sm:gap-4', inline ? 'items-center justify-between' : 'flex-col items-start sm:flex-row')}>
       <div className="min-w-0">
         {controlId
           ? <Label htmlFor={controlId} className="text-base leading-snug">{label}</Label>
@@ -562,23 +564,25 @@ export function SettingsPage() {
       <Section id="appearance" title={t('settings.section.appearance')} description={t('settings.section.appearanceDesc')}>
         <Card>
           <CardContent className="space-y-4 pt-4 sm:pt-6">
-            <SettingRow label={t('settings.theme')} description={t('settings.themeDesc')}>
-              {(describedBy) => (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  className="h-11 w-11"
-                  disabled={locked}
-                  aria-label={t(settings.darkMode ? 'nav.lightMode' : 'nav.darkMode')}
-                  aria-describedby={describedBy}
-                  onClick={setTheme}
-                >
-                  {settings.darkMode ? <Sun className="h-5 w-5" aria-hidden="true" /> : <Moon className="h-5 w-5" aria-hidden="true" />}
-                </Button>
-              )}
-            </SettingRow>
-            <SaveStatus phase={appearanceStatus.phase} onRetry={appearanceStatus.retry} className="-mt-2" />
+            <div className="space-y-1">
+              <SettingRow inline label={t('settings.theme')} description={t('settings.themeDesc')}>
+                {(describedBy) => (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-11 w-11"
+                    disabled={locked}
+                    aria-label={t(settings.darkMode ? 'nav.lightMode' : 'nav.darkMode')}
+                    aria-describedby={describedBy}
+                    onClick={setTheme}
+                  >
+                    {settings.darkMode ? <Sun className="h-5 w-5" aria-hidden="true" /> : <Moon className="h-5 w-5" aria-hidden="true" />}
+                  </Button>
+                )}
+              </SettingRow>
+              <SaveStatus phase={appearanceStatus.phase} onRetry={appearanceStatus.retry} />
+            </div>
             <SettingRow label={t('settings.language')} description={`${t('settings.languageDesc')}. ${t('settings.storedOnDevice')}`} controlId="language">
               {(describedBy) => (
                 <Select
