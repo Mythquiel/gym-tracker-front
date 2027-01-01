@@ -3,18 +3,20 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Search, Info, SlidersHorizontal, X } from 'lucide-react';
+import { Plus, Search, Info, SlidersHorizontal, X, ZoomIn } from 'lucide-react';
 import { useGymStore } from '@/store/useGymStore';
 import { Exercise } from '@/types';
 import { translateMuscle } from '@/lib/translations';
 import { useTranslation } from '@/i18n/useTranslation';
 import { ExerciseDetailDialog } from './ExerciseDetailDialog';
+import { ExercisePreviewDialog } from './ExercisePreviewDialog';
 import { CardioBadge } from './CardioBadge';
 import { ExerciseSortSelect } from './ExerciseSortSelect';
 import { ExerciseFilterPanel } from './ExerciseFilterPanel';
 import { ExerciseSegments } from './ExerciseSegments';
 import { FavouriteButton } from './FavouriteButton';
 import { VirtualExerciseList } from './VirtualExerciseList';
+import { cn } from '@/lib/utils';
 import { useExerciseSort } from '@/lib/exerciseSort';
 import {
   activeFilterChips,
@@ -46,6 +48,11 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
   const [segment, setSegment] = useState<ExerciseSegment>('all');
   const [panelOpen, setPanelOpen] = useState(false);
   const [detailExercise, setDetailExercise] = useState<Exercise | null>(null);
+  // GYM-24: the enlarged illustration; the image button that opened it gets the focus back when it closes.
+  const [previewExercise, setPreviewExercise] = useState<Exercise | null>(null);
+  const previewOpener = useRef<HTMLElement | null>(null);
+  // One add per opening of the picker, however many taps land before the dialog is gone.
+  const added = useRef(false);
   // The element that scrolls the list; set as a callback ref because the dialog content mounts only while open.
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -78,7 +85,9 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
+    if (next) added.current = false;
     if (!next) {
+      setPreviewExercise(null);
       // Every opening starts from the whole list, not from the previous search.
       setSearch('');
       setFilters(EMPTY_FILTERS);
@@ -88,6 +97,8 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
   };
 
   const handleSelect = (exercise: Exercise) => {
+    if (added.current) return;
+    added.current = true;
     onSelect(exercise.id);
     handleOpenChange(false);
   };
@@ -260,41 +271,59 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
                   const name = lang === 'en' && exercise.nameEn ? exercise.nameEn : exercise.name;
                   return (
                     <div className="flex items-stretch gap-1">
-                      <button
-                        type="button"
-                        onClick={() => handleSelect(exercise)}
-                        className="min-w-0 flex-1 touch-manipulation rounded-lg border p-3 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <div className="flex gap-3">
-                          {exercise.imageUrl && (
+                      {/* The picture is its own button (a sibling, never nested in the add button): it previews, everything
+                          else in the card adds. The add button reserves room for it on the left. */}
+                      <div className="relative min-w-0 flex-1">
+                        {exercise.imageUrl && (
+                          <button
+                            type="button"
+                            aria-label={t('exerciseSelector.enlargeImage', { name })}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              previewOpener.current = e.currentTarget;
+                              setPreviewExercise(exercise);
+                            }}
+                            className="absolute left-3 top-1/2 z-10 h-12 w-12 -translate-y-1/2 touch-manipulation overflow-hidden rounded bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
                             <img
                               src={exercise.imageUrl}
                               alt=""
                               width={48}
                               height={48}
-                              className="h-12 w-12 flex-shrink-0 rounded bg-muted object-cover"
+                              className="h-12 w-12 object-cover"
                               loading="lazy"
                               decoding="async"
                             />
+                            <ZoomIn
+                              aria-hidden="true"
+                              className="absolute bottom-0 right-0 h-4 w-4 rounded-tl bg-background/80 p-0.5 text-foreground"
+                            />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleSelect(exercise)}
+                          className={cn(
+                            'block h-full w-full min-w-0 touch-manipulation rounded-lg border p-3 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                            exercise.imageUrl && 'min-h-[4.5rem] pl-[4.5rem]'
                           )}
-                          <div className="min-w-0 flex-1">
-                            <div className="text-sm font-medium">{name}</div>
-                            <div className="mt-1 flex flex-wrap gap-1">
-                              <CardioBadge exercise={exercise} className="px-1.5 py-0 text-[10px]" />
-                              {exercise.muscleGroups.slice(0, 1).map((muscle) => (
-                                <Badge key={muscle} variant="secondary" className="px-1.5 py-0 text-[10px]">
-                                  {translateMuscle(muscle)}
-                                </Badge>
-                              ))}
-                              {exercise.muscleGroups.length > 1 && (
-                                <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
-                                  +{exercise.muscleGroups.length - 1}
-                                </Badge>
-                              )}
-                            </div>
+                        >
+                          <div className="text-sm font-medium">{name}</div>
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            <CardioBadge exercise={exercise} className="px-1.5 py-0 text-[10px]" />
+                            {exercise.muscleGroups.slice(0, 1).map((muscle) => (
+                              <Badge key={muscle} variant="secondary" className="px-1.5 py-0 text-[10px]">
+                                {translateMuscle(muscle)}
+                              </Badge>
+                            ))}
+                            {exercise.muscleGroups.length > 1 && (
+                              <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
+                                +{exercise.muscleGroups.length - 1}
+                              </Badge>
+                            )}
                           </div>
-                        </div>
-                      </button>
+                        </button>
+                      </div>
                       <div className="flex shrink-0 flex-col justify-center">
                         <FavouriteButton exerciseId={exercise.id} name={name} />
                         <Button
@@ -317,6 +346,19 @@ export function ExerciseSelector({ onSelect, trigger, variant = 'button' }: Exer
           </div>
         </DialogContent>
       </Dialog>
+
+      <ExercisePreviewDialog
+        exercise={previewExercise}
+        name={previewExercise ? (lang === 'en' && previewExercise.nameEn ? previewExercise.nameEn : previewExercise.name) : ''}
+        onClose={() => setPreviewExercise(null)}
+        onAdd={(exercise) => handleSelect(exercise)}
+        onCloseAutoFocus={(e) => {
+          // Back to the picture that was tapped, not to the search field: that would bring the keyboard back.
+          e.preventDefault();
+          const opener = previewOpener.current;
+          if (opener?.isConnected) opener.focus({ preventScroll: true });
+        }}
+      />
 
       <ExerciseDetailDialog
         exercise={detailExercise}

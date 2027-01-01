@@ -589,6 +589,12 @@ export const translations = {
     // GYM-23/24 search UX
     'exerciseSelector.activeFilters': 'Aktywne filtry',
     'exerciseSelector.removeFilter': 'Usuń filtr: {name}',
+    'exerciseSelector.enlargeImage': 'Powiększ ilustrację: {name}',
+    'exerciseSelector.previewDescription': 'Podgląd ilustracji ćwiczenia. Ćwiczenie nie zostało jeszcze dodane do treningu.',
+    'exerciseSelector.previewClose': 'Zamknij podgląd',
+    'exerciseSelector.imageLoading': 'Ładowanie ilustracji…',
+    'exerciseSelector.imageError': 'Nie udało się wczytać ilustracji',
+    'exerciseSelector.imageStatic': 'Animacja wyłączona (ograniczony ruch w systemie). Pokazuję pozycję startową.',
   },
 
   en: {
@@ -1181,6 +1187,12 @@ export const translations = {
     // GYM-23/24 search UX
     'exerciseSelector.activeFilters': 'Active filters',
     'exerciseSelector.removeFilter': 'Remove filter: {name}',
+    'exerciseSelector.enlargeImage': 'Enlarge illustration: {name}',
+    'exerciseSelector.previewDescription': 'Exercise illustration preview. The exercise has not been added to the workout yet.',
+    'exerciseSelector.previewClose': 'Close preview',
+    'exerciseSelector.imageLoading': 'Loading illustration…',
+    'exerciseSelector.imageError': 'Could not load the illustration',
+    'exerciseSelector.imageStatic': 'Animation is off (reduced motion is set on this device). Showing the start position.',
   },
 } as const;
 
